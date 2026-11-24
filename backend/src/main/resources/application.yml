@@ -1,0 +1,29 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+spring:
+  application:
+    name: ensp-console
+  config:
+    import: optional:file:../config/device.yml
+ensp:
+  device:
+    id: switch-1
+    name: 实验交换机
+    terminal:
+      protocol: unconfigured
+      host: 127.0.0.1
+      port: 2000
+      charset: UTF-8
+    monitor:
+      protocol: unconfigured
+      host: 127.0.0.1
+      port: 22
+      poll-interval-ms: 2000
+      stale-after-ms: 5000
+simulation:
+  ai:
+    base-url: ${AI_BASE_URL:}
+    model: ${AI_MODEL:}
+    api-key: ${AI_API_KEY:}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:60}

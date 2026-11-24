@@ -1,0 +1,18 @@
+# 从 backend/ 启动时自动读取 ../config/device.yml。
+# 复制本文件为 device.yml 后修改并重启后端。端口仅为示例，必须核对 eNSP 配置。
+# 当前框架尚未提供真实设备适配器，修改协议名称不会自动获得连接能力。
+ensp:
+  device:
+    id: switch-1
+    name: 实验交换机
+    terminal:
+      protocol: unconfigured
+      host: 127.0.0.1
+      port: 2000
+      charset: UTF-8
+    monitor:
+      protocol: unconfigured
+      host: 127.0.0.1
+      port: 22
+      poll-interval-ms: 2000
+      stale-after-ms: 5000

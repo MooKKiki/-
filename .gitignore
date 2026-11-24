@@ -1,0 +1,11 @@
+backend/target/
+frontend/node_modules/
+frontend/dist/
+.cache/
+config/device.yml
+*.log
+.idea/
+*.iml
+.DS_Store
+# Office 临时锁文件（~$xxx.docx / ~$xxx.xlsx 等）
+~$*
