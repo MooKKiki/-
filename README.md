@@ -1,52 +1,26 @@
-# eNSP 交换机控制台
+# 网页设备仿真实验
 
-基于 Java 21 + Spring Boot 3.5 和 Vue 3 的前后端分离代码框架。当前提供设备配置查询、未接入状态、WebSocket 协议入口、网页终端和端口状态表。
+Java21 + Spring Boot3.5 后端，Vue3 + TypeScript + xterm 单终端前端。无需运行 eNSP。用户自由输入一条命令，后端检查完整关键字、参数、视图和前置条件，再结合知识库调用 OpenAI 兼容模型分析；成功后提交本次状态并返回提示符。没有后续命令推荐列表，不会执行教材中剩余的命令。
 
-**这是工程框架，尚不能连接真实交换机。** 输入转发、VRP 回显识别、独立端口监测及 eNSP 联调是后续工作。界面不会生成虚假的交换机输出或端口状态。修改配置文件中的协议名称不会启用尚未实现的适配器。
+当前是基础配置MVP，不是完整VRP/网络协议模拟器。规则维护配置、提示符和查询回显，AI提供基于证据的解释，不能任意改状态。输出尚未按特定型号/VRP版本校准，不保证与eNSP逐字一致。
 
-## 目录
+## 启动
 
-```text
-backend/       Spring Boot、HTTP API、WebSocket 入口、设备适配接口、测试
-frontend/      Vue 页面、xterm.js 终端、WebSocket 客户端、TypeScript 协议
-config/        设备连接配置示例
-docs/          需求、review、Java 技术设计、实施计划
-```
-
-## 环境
-
-- JDK 21；以 `mvn -version` 显示的 Java 为准。
-- Maven 3.9+。
-- Node.js 22.12+，推荐 Node 24 LTS；npm 10+。
-- 无需数据库。当前通过 YAML 保存设备信息，网页不提供修改和保存功能。
-
-这台机器默认 `java` 为 Java 8、Maven 使用 Java 17、Node 为 16，需要在启动终端中选择正确版本。以下设置仅作用于当前 PowerShell：
+需要JDK21、Maven3.9+、Node.js22.12+（推荐24）和npm10+。在启动后端的PowerShell中：
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 $env:Path = "$env:JAVA_HOME\bin;" + $env:Path
-```
-
-Node 请切换至已安装的 Node 22.12+ 或 24。可通过 `node --version`、`npm --version` 确认，不需要修改项目源码。
-
-## 启动
-
-在项目根目录，将示例配置复制为本地配置（已有文件时不要覆盖）：
-
-```powershell
-Copy-Item config/device.example.yml config/device.yml
-```
-
-按实际端点修改本地文件；TCP 端口不是交换机 GE 接口编号。终端连接与只读监测连接分开设置。框架尚无凭据字段，后续适配器接入时使用环境变量或本地凭据配置，不向前端返回密码。
-
-第一个终端启动后端：
-
-```powershell
+$env:AI_BASE_URL = 'https://你的服务商API基础地址/v1'
+$env:AI_MODEL = '该服务商支持的模型名称'
+$env:AI_API_KEY = '你的API密钥'
 cd backend
 mvn spring-boot:run
 ```
 
-第二个终端启动前端：
+基础地址不含 `/chat/completions`，程序追加该路径。模型需支持Chat Completions的JSON输出模式。可选 `AI_TIMEOUT_SECONDS` 为5～180秒，默认60秒。也可参照 `config/ai.example.yml` 创建已被Git忽略的 `config/ai.local.yml`。密钥只留后端，不输入命令或补充背景。配置变更后重启后端。“AI已配置”不等于认证成功。
+
+另开终端：
 
 ```powershell
 cd frontend
@@ -54,42 +28,90 @@ npm ci
 npm run dev
 ```
 
-访问 <http://127.0.0.1:5173>。Vite 将 `/api` 和 `/ws` 代理到本机 8080 端口，WebSocket 使用同源校验。后端默认只监听本机。
+访问 <http://127.0.0.1:5173>，Java默认监听 `127.0.0.1:8080`。Vite代理 `/api` 到后端。未配置模型时，Tab、错误输入校验和物理操作可用；有效命令会显示模型未配置，配置不改变。
 
-`config/device.yml` 的默认路径相对于 **backend 工作目录**。从其他目录启动 JAR 时，可显式传入 `--spring.config.import=optional:file:D:/your-project/config/device.yml`。修改配置后重启后端。
+## 操作
 
-## 验证和构建
+1. 打开页面即可使用单终端，初始提示符 `<HUAWEI>`。首页不再展示实验关卡和设备选择；内部保留默认 p03-l01/R1 会话及原有状态隔离。
+2. 输入 `sys` 后按Tab，补全为 `system-view `；再按Enter，成功后显示 `[HUAWEI]`。直接输入完整命令也可以。
+3. 输入 `sysname SW1` 后显示 `[SW1]`；再输入 `interface GigabitEthernet0/0/1` 进入接口视图。
+4. 输入 `ip address 10.1.1.1 24`，状态表更新。`display this` 查看当前视图配置，`quit` 退一级，`return` 回用户视图。
+5. 用户视图输入 `save` 后回答 `y`，保存本次服务运行期间的启动配置。电源关闭再开启恢复该配置；未保存修改丢失。
 
-```powershell
-cd backend
-mvn test
-mvn package
+`sys` 直接Enter被拒绝；`syy`无补全项，Enter不会被AI纠正后执行。逐个关键词Tab补全，多候选时继续输入消除歧义。Tab不调用模型、不推进状态版本。拒绝多行粘贴，Ctrl+C清空输入。目前支持行尾编辑，尚无命令历史、分页或交互式密码输入。
+
+终端下方的“接口配置”支持新增、编辑、删除 GigabitEthernet、Ethernet、Vlanif、LoopBack、Eth-Trunk。按类型填写接口编号、IPv4/掩码、启停，以及物理口/Eth-Trunk 的端口模式和 Access VLAN；对应 VLAN 不存在时自动创建。IP/掩码同时留空会清除地址。表单原子提交，与终端共享状态，无需 AI；失败保留输入且不改配置。关闭电源或等待 save 确认时禁止编辑。删除需二次确认，有路由引用时拒绝。新增物理接口作为仿真硬件保留，物理接口删除同时移出启动清单；IP/VLAN/逻辑接口仍遵循 save 规则。Eth-Trunk 成员、LACP、Trunk/Hybrid VLAN 放行与报文转发尚未模拟。
+
+Console/VTY 属于终端登录配置，TCP/UDP port 属于服务或 ACL 参数，均不作为可新增网线接口。接口插拔、电源控件位于终端下方。接线仅记录物理动作，不代表协议连通。补充背景随有效命令发送给模型；分析依据显示本次检索的已审核片段和来源。
+
+## 实现范围
+
+| 部分 | 当前行为 |
+| --- | --- |
+| 校验 | 关键字、参数数量、IPv4/掩码、数值范围、视图、VLAN等前置条件；失败不提交状态 |
+| 视图/命名 | USER、SYSTEM、接口、VLAN、AAA、console、VTY；sysname、quit、return |
+| 配置 | 资料中的物理接口，Vlanif/LoopBack/Eth-Trunk逻辑接口创建，接口IP、shutdown、VLAN、access默认VLAN、静态路由、console/VTY基础认证配置 |
+| 查询 | display current-configuration/this/interface/vlan/ip routing-table；基于当前状态生成，路由查询仅显示配置 |
+| 保存 | save的Y/N确认；内存区分运行配置与启动配置 |
+| 隔离 | 按关卡+设备隔离；同一设备为本机浏览器共享，尚无用户隔离 |
+| AI | 有效命令调用模型；只接收结构化说明和合法引用，不能覆盖状态或提示符 |
+| RAG | 18关卡、406条命令实例、322切片；精确命令加关键词检索，按关卡/设备/审核状态过滤，最多6条 |
+
+资料覆盖不等于行为覆盖。18关卡文本和表格已进入发布数据；仅静态路由关卡的配置片段完成首批语义核验，未审核和冲突片段不提供给AI作为权威证据。图片独有参数、SSH缺失和原文矛盾保留资料说明。接口按当前设备资料初始化，目标IP不预配置，允许用户输入其他合法IP。
+
+尚未实现多设备拓扑连接与报文转发、OSPF/RIP收敛、ACL转发、NAT、MSTP、VRRP、完整AAA/SSH及聚合链路协议。已注册的 `ping`、`ospf`、`acl` 返回未支持；未注册命令返回未识别，不代表真实VRP不支持。逻辑接口创建不代表协议已实现。设备类型尚未限制物理接口二三层能力。
+
+状态仅存后端内存，重启后端会清空，包括save配置。尚无数据库、向量服务或用户隔离。
+
+## 新接口
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /api/lab/catalog` | 版本、关卡、设备接口及资料问题 |
+| `GET /api/lab?levelId=p03-l01&deviceId=R1` | 状态、prompt、revision及模型配置情况 |
+| `GET /api/lab/completion?levelId=p03-l01&deviceId=R1&revision=0&line=sys` | 只读Tab补全 |
+| `GET /api/lab/search?levelId=p03-l01&deviceId=R1&q=system-view` | 查阅片段，包括未审核资料 |
+| `POST /api/lab/events` | 命令、接线、电源、接口增改删事件 |
+
+```json
+{
+  "requestId": "ed2d34b2-8d10-442e-a2c0-cf245afcc116",
+  "expectedRevision": 0,
+  "levelId": "p03-l01",
+  "deviceId": "R1",
+  "type": "COMMAND",
+  "command": "system-view",
+  "data": "练习进入系统视图"
+}
 ```
 
+物理事件使用 `type=CABLE, portId, enabled` 或 `type=POWER, enabled`，不带command，直接由规则处理，不调用AI。每个新操作使用新UUID，expectedRevision取最新快照。相同ID仅接受完全相同的事件；最近256次请求缓存结果或模型失败，重放不重复调用模型。并发/过期版本返回409，刷新后操作。
+
+接口事件使用 `INTERFACE_ADD`、`INTERFACE_UPDATE`、`INTERFACE_DELETE`，均携带 `portId`。增改还需 `interfaceConfig: {"ipAddress":"10.1.1.1","mask":"24","adminUp":true,"mode":"HYBRID","vlan":1}`；删除不带配置。五种类型沿用完整 VRP 名称，接口编号规范化；物理编号各段0–65535，Vlanif 1–4094，LoopBack/Eth-Trunk 0–1023，表单最多128个接口。表单配置不调用 AI，保持当前终端视图；删除当前接口则返回系统视图。
+
+接受的操作推进revision；拒绝输入不推进。模型认证、超时、无效JSON或无效引用均不提交配置，不自动重试。网络中断后先刷新再决定是否重试。服务错误与命令错误分开显示。
+
+## 构建与验证
+
+从项目根目录运行：
+
 ```powershell
-cd frontend
+python scripts/build_knowledge.py
+python scripts/build_knowledge.py --check
+python -m unittest discover -s scripts -p 'test_*.py'
+```
+
+仅从 `docs/knowledge-base/虚拟仿真实验知识库.md` 构建。发布文件位于 `backend/src/main/resources/knowledge/v1/`，包括levels、steps、chunks和manifest；后端启动校验哈希，资料修改后需重建后端。steps仅保存来源，不驱动后续指令展示/执行。
+
+```powershell
+# backend目录，JDK21
+mvn test
+mvn package
+# frontend目录，Node22.12+
 npm test
 npm run build
 ```
 
-后端输出 `backend/target/ensp-backend-0.1.0-SNAPSHOT.jar`；前端输出 `frontend/dist/`。当前两个工程独立构建，尚未将前端嵌入 JAR。`npm run preview` 仅预览静态构建，不代理后端；前后端联调使用 `npm run dev`。
+后端产物 `backend/target/ensp-backend-0.1.0-SNAPSHOT.jar`，前端产物 `frontend/dist/`。独立构建，联调用 `npm run dev`；`npm run preview` 不代理后端。模型协议测试使用本地HTTP桩，无需密钥，不等于真实服务商联调通过。
 
-## 已建立的接口
-
-| 接口 | 行为 |
-| --- | --- |
-| `GET /api/device` | 返回配置的设备信息、终端/监测适配能力；不包含凭据 |
-| `GET /api/device/ports` | 默认 `NOT_CONFIGURED`、空接口列表和空观测时间 |
-| `WS /ws/device` | 未接入时发送 `session.state` 和 `ADAPTER_NOT_CONFIGURED`，随后正常关闭 |
-
-前端点击“检查连接”可验证浏览器 → Java WebSocket 的应用链路；收到“适配器尚未接入”不代表设备连接失败，而是当前实现边界。应用提示显示在终端外，终端只保留真正的设备输出。
-
-## 后续接入位置
-
-1. 实现 `TerminalConnector` / `TerminalConnection`：确认 Console 端点及协议，再接入实际终端读写。
-2. 扩展 `DeviceSessionService`：单会话生命周期、字符有序写入、输出泵、编码、输入序号和资源释放。WebSocket 入口目前只实现未就绪分支，尚未实现转发。
-3. 实现独立 `PortStatusReader`，扩展 `PortStateStore` 并加入监测调度：初始化快照、更新、过期、重连校准。不能向用户终端注入后台查询。
-4. 新增 `CliObserver` 与目标版本样本：识别视图、结果、确认、分页；未知输出不得假定成功。
-5. 在实际 eNSP 上验收“用户输入半条命令并按 Tab 时切换端口链路”，确认编辑缓冲不受监测影响。
-
-前端已预留实时输出与状态事件处理、逐字符输入、Tab 和回车转发、整段多行粘贴拒绝，以及 Ctrl+Shift+F6 退出终端焦点。上述终端行为的真实设备一致性需在会话转发完成后联调。
+新入口：`backend/src/main/java/com/hmlab/ensp/workbench/`、`frontend/src/lab/`、`frontend/src/components/LabTerminal.vue`。旧simulation及真实设备API保留兼容，首页不再使用。设计见 `docs/superpowers/specs/2026-11-24-单终端AI设备仿真设计.md`。

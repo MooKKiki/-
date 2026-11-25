@@ -57,6 +57,7 @@ watch(() => props.state, () => { if (!props.busy) redraw() })
 onBeforeUnmount(() => { observer?.disconnect(); host.value?.removeEventListener('paste',onPaste,true); terminal?.dispose() })
 defineExpose({ finish: async (output: string, physical = false) => {
   await nextTick()
+  terminal?.write('\r\x1b[2K')
   if (physical) terminal?.write('\r\n')
   if (output) terminal?.write(clean(output).replace(/\r?\n/gu,'\r\n') + '\r\n')
   redraw()

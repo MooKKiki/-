@@ -5,7 +5,7 @@ spring:
   application:
     name: ensp-console
   config:
-    import: optional:file:../config/device.yml
+    import: optional:file:../config/device.yml,optional:file:config/device.yml,optional:file:../config/ai.local.yml,optional:file:config/ai.local.yml
 ensp:
   device:
     id: switch-1

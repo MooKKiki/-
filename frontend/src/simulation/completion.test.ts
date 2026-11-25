@@ -7,7 +7,7 @@ describe('local completion is an editor, not model execution', () => {
   it('completes an unambiguous prefix', () => { expect(complete('sys',state).line).toBe('system-view ') })
   it('completes a subsequent keyword', () => { expect(complete('display cu',state).line).toBe('display current-configuration ') })
   it('does not offer interface configuration in user view', () => {
-    const withPorts = { ...state, ports: [{ id: 'GigabitEthernet0/0/1', adminUp: true, cableConnected: false, mode: 'HYBRID', vlan: 1 }] }
+    const withPorts: SimState = { ...state, ports: [{ id: 'GigabitEthernet0/0/1', adminUp: true, cableConnected: false, mode: 'HYBRID', vlan: 1 }] }
     expect(complete('i', withPorts).candidates).toEqual([])
     expect(complete('interface g', { ...withPorts, view: 'SYSTEM' }).line).toBe('interface gigabitethernet0/0/1 ')
   })

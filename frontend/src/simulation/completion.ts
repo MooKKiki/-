@@ -10,7 +10,9 @@ export function complete(line: string, state: SimState): { line: string; candida
   }
   const words = line.toLowerCase().split(/\s+/u)
   const prefix = words.pop() ?? ''
-  const paths = [...common, ...byView[state.view], ...state.ports.map(port => `interface ${port.id.toLowerCase()}`)]
+  const interfaces = state.view === 'SYSTEM' || state.view === 'INTERFACE'
+    ? state.ports.map(port => `interface ${port.id.toLowerCase()}`) : []
+  const paths = [...common, ...byView[state.view], ...interfaces]
   const candidates = [...new Set(paths.map(path => path.split(' ')).filter(path =>
     words.every((word, i) => path[i] === word) && path[words.length]?.startsWith(prefix))
     .map(path => path[words.length]))].sort()

@@ -1,0 +1,537 @@
+[
+  {
+    "id": "p01-l01",
+    "title": "关卡一  配置网络设备基础参数",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 5,
+    "chunkCount": 29,
+    "issues": [
+      "资料核对：本节存在接口 0/0/1 与示例 0/0/0、主机名 HWL-SW1 与回显 SWA，以及 8 台与 15 台计算机等差异。原文命令保留供查证，不应直接拼成一份一致的场景配置。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p01-l02",
+    "title": "关卡二  通过 Console口实现安全登录",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 6,
+    "chunkCount": 21,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p01-l03",
+    "title": "关卡三  配置Telnet与SSH实现远程管理",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif1"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 8,
+    "chunkCount": 10,
+    "issues": [
+      "资料缺口：本节文字给出了 Telnet 配置，未提供完整的 SSH 配置步骤。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p01-l04",
+    "title": "关卡四  部署AAA实现集中认证管理",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif1"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 10,
+    "chunkCount": 6,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p03-l01",
+    "title": "关卡一  运用静态路由实现分支网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2"
+        ]
+      },
+      {
+        "id": "R3",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 27,
+    "chunkCount": 15,
+    "issues": []
+  },
+  {
+    "id": "p03-l02",
+    "title": "关卡二  运用动态路由协议实现多园区网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "LoopBack0"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1",
+          "LoopBack0"
+        ]
+      },
+      {
+        "id": "R3",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "LoopBack0"
+        ]
+      }
+    ],
+    "stepCount": 42,
+    "chunkCount": 23,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p03-l03",
+    "title": "关卡三  运用路由重发布实现多协议网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "GigabitEthernet0/0/3",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "Vlanif10",
+          "Vlanif20"
+        ]
+      }
+    ],
+    "stepCount": 62,
+    "chunkCount": 26,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p03-l04",
+    "title": "关卡四 运用网络地址转换实现园区网访问互联网",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 43,
+    "chunkCount": 15,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p05-l01",
+    "title": "关卡一  配置链路聚合提升带宽与可靠性",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Eth-Trunk0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "GigabitEthernet0/0/3",
+          "GigabitEthernet0/0/4",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif100"
+        ]
+      },
+      {
+        "id": "S4",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Eth-Trunk0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "Ethernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 33,
+    "chunkCount": 18,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p05-l02",
+    "title": "关卡二  运用MSTP消除网络环路",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      },
+      {
+        "id": "S3",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/4"
+        ]
+      },
+      {
+        "id": "S4",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 41,
+    "chunkCount": 23,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p05-l03",
+    "title": "关卡三  运用VRRP实现网关冗余",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif10",
+          "Vlanif20"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif20",
+          "Vlanif10"
+        ]
+      }
+    ],
+    "stepCount": 18,
+    "chunkCount": 16,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p05-l04",
+    "title": "关卡四  综合部署MSTP与VRRP实现高可靠网络",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif10",
+          "GigabitEthernet0/0/5"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif20",
+          "GigabitEthernet0/0/5"
+        ]
+      }
+    ],
+    "stepCount": 6,
+    "chunkCount": 13,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p06-l01",
+    "title": "关卡一  运用端口安全实现接入层MAC地址控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2"
+        ]
+      }
+    ],
+    "stepCount": 11,
+    "chunkCount": 13,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p06-l02",
+    "title": "关卡二  运用基本ACL实现基于源IP地址的访问控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 38,
+    "chunkCount": 20,
+    "issues": [
+      "资料核对：本节命令有 pport、ip address10.1.12.1 等疑似笔误；原文配置拒绝 192.168.1.0/24 和 192.168.2.0/24，后面的问答却使用了不同规则。下列原文保留供复核，不作为已验证的配置或判定依据。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p06-l03",
+    "title": "关卡三  运用高级ACL实现多条件精细访问控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 42,
+    "chunkCount": 15,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p07-l01",
+    "title": "关卡一  方案拟制",
+    "projectId": "p07",
+    "devices": [],
+    "stepCount": 0,
+    "chunkCount": 1,
+    "issues": [
+      "资料缺口：当前无图版本未提供本关卡的方案正文。",
+      "文字中没有可确认的设备配置；当前仅提供资料。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p07-l02",
+    "title": "关卡二  网络组建",
+    "projectId": "p07",
+    "devices": [],
+    "stepCount": 0,
+    "chunkCount": 45,
+    "issues": [
+      "文字中没有可确认的设备配置；当前仅提供资料。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  },
+  {
+    "id": "p07-l03",
+    "title": "关卡三  访问控制",
+    "projectId": "p07",
+    "devices": [
+      {
+        "id": "R5",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 14,
+    "chunkCount": 13,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ]
+  }
+]

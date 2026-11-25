@@ -1,0 +1,9 @@
+# 从 backend/ 启动时自动读取 ../config/ai.local.yml。
+# 复制本文件为 ai.local.yml 后填入真实密钥并重启后端。
+# ai.local.yml 已在 .gitignore 中，不会被提交推送到仓库。
+simulation:
+  ai:
+    base-url: https://api.openai.com/v1
+    model: gpt-4o-mini
+    api-key: sk-替换为你的密钥
+    timeout-seconds: 60

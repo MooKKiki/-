@@ -3,9 +3,13 @@ frontend/node_modules/
 frontend/dist/
 .cache/
 config/device.yml
+config/ai.local.yml
 *.log
 .idea/
 *.iml
 .DS_Store
+.env
+.env.*
+!.env.example
 # Office 临时锁文件（~$xxx.docx / ~$xxx.xlsx 等）
 ~$*
