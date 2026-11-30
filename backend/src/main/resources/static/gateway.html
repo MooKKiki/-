@@ -67,7 +67,7 @@
   </div>
 
   <div class="col">
-    <div class="head">3. 最新判定</div>
+    <div class="head">3. 调试信息（仅本前端可见，上线不输出）</div>
     <div class="body" id="panel"><span class="muted">等待命令…</span></div>
   </div>
 </div>
@@ -118,35 +118,74 @@ async function loadLevels() {
 }
 loadLevels();
 
-function log(deviceId, cmd, resp) {
-  const box = $("term");
-  if (box.querySelector(".muted")) box.innerHTML = "";
-  const el = document.createElement("div");
-  el.className = "msg";
-  const v = resp.judgement || {};
-  el.innerHTML = `<div class="meta">[${esc(deviceId)}] ${esc(cmd)}</div>`
-    + `<div class="echo">${esc(resp.output || "(无回显)")}</div>`
-    + `<div class="meta">${esc(resp.prompt)} <span class="verdict ${esc(v.verdict||"OK")}">${esc(v.verdict||"OK")}</span> ${esc(v.reason||"")}</div>`;
-  box.appendChild(el);
-  box.scrollTop = box.scrollHeight;
+// 与后端 looksLikePrompt 对齐：识别提示符行。
+function looksLikePrompt(line) {
+  if (!line || line.length > 64) return false;
+  if (/^[<\[~].*[>\]]$/.test(line)) return true;
+  return /^[a-z]:\\?.*>$/i.test(line);
+}
+// 从流式原始文本剩除尾部 [JUDGEMENT] 行与提示符行，得到干净回显（终端只现回显/错误）。
+function cleanEcho(raw) {
+  let lines = raw.split(/\r?\n/);
+  while (lines.length && lines[lines.length - 1].trim() === "") lines.pop();
+  if (lines.length && lines[lines.length - 1].trim().startsWith("[JUDGEMENT]")) lines.pop();
+  while (lines.length && lines[lines.length - 1].trim() === "") lines.pop();
+  if (lines.length && looksLikePrompt(lines[lines.length - 1].trim())) lines.pop();
+  return lines.join("\n");
 }
 
-function showJudgement(resp) {
-  const v = resp.judgement || {};
-  let html =
-    `<div class="panel-line"><span class="kv">prompt:</span> ${esc(resp.prompt)}</div>`
-    + `<div class="panel-line"><span class="kv">verdict:</span> <span class="verdict ${esc(v.verdict||"OK")}">${esc(v.verdict||"OK")}</span></div>`
-    + `<div class="panel-line"><span class="kv">reason:</span> ${esc(v.reason||"")}</div>`;
-  const ev = resp.evidence || [];
-  if (ev.length) {
-    html += `<div class="head" style="padding-left:0;margin-top:10px">RAG 召回（${ev.length} 块，已注入模型）</div>`;
-    ev.forEach((c, i) => {
-      html += `<details class="panel-line"><summary>#${i + 1} <span class="kv">${esc(c.id)}</span> RRF=${(c.score).toFixed(4)} · ${esc(c.type)} · ${esc(c.reviewStatus)}<br><span class="muted" style="font-size:12px">${esc(c.source)}</span></summary>`
-        + `<div class="muted" style="white-space:pre-wrap">${esc(c.content)}</div></details>`;
-    });
-  } else {
-    html += `<div class="panel-line muted">RAG 召回：0 块（未绑关卡、被顺序门禁拦截或本命令无命中）</div>`;
+// 解析并分发一帧 SSE。
+function handleFrame(frame, h) {
+  let ev = "message", data = "";
+  for (const line of frame.split("\n")) {
+    if (line.startsWith("event:")) ev = line.slice(6).trim();
+    else if (line.startsWith("data:")) data += line.slice(5).trim();
   }
+  if (!data) return;
+  let obj; try { obj = JSON.parse(data); } catch { return; }
+  if (ev === "meta" && h.onMeta) h.onMeta(obj);
+  else if (ev === "token" && h.onToken) h.onToken(obj.t || "");
+  else if (ev === "done" && h.onDone) h.onDone(obj);
+  else if (ev === "error" && h.onError) h.onError(obj);
+}
+
+// 流式调用：fetch + ReadableStream 逐帧解析（EventSource 不支持 POST）。
+async function streamCommand(sid, deviceId, command, h) {
+  const r = await fetch(`/api/gateway/sessions/${sid}/commands/stream`, {
+    method: "POST", headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+    body: JSON.stringify({ deviceId, command })
+  });
+  if (!r.ok || !r.body) {
+    let msg = "请求失败"; try { const j = await r.json(); msg = (j.code || r.status) + ": " + (j.message || ""); } catch { }
+    throw new Error(msg);
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+  while (true) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf("\n\n")) >= 0) { const frame = buf.slice(0, idx); buf = buf.slice(idx + 2); handleFrame(frame, h); }
+  }
+}
+
+let lastMeta = null, lastDone = null;
+// 右侧调试面板：evidence / prompt / verdict / 耗时 / 原始输出（都是调试专用）。
+function showPanel() {
+  const d = lastDone || {}, m = lastMeta || {}, v = d.judgement || {};
+  let html = "";
+  if (d.prompt != null) html += `<div class="panel-line"><span class="kv">prompt:</span> ${esc(d.prompt)}</div>`;
+  if (v.verdict) html += `<div class="panel-line"><span class="kv">verdict:</span> <span class="verdict ${esc(v.verdict)}">${esc(v.verdict)}</span></div>`
+    + `<div class="panel-line"><span class="kv">reason:</span> ${esc(v.reason || "")}</div>`;
+  if (m.ragMs != null || d.modelMs != null)
+    html += `<div class="panel-line muted">耗时：RAG=${m.ragMs ?? "-"}ms · 模型=${d.modelMs ?? "-"}ms · 上下文=${d.contextCount ?? "-"}条</div>`;
+  const ev = d.evidence || m.evidence || [];
+  html += `<div class="head" style="padding-left:0;margin-top:10px">RAG 召回（${ev.length} 块，已注入模型）</div>`;
+  if (ev.length) ev.forEach((c, i) => {
+    html += `<details class="panel-line"><summary>#${i + 1} <span class="kv">${esc(c.id)}</span> RRF=${(+c.score).toFixed(4)} · ${esc(c.type)} · ${esc(c.reviewStatus)}<br><span class="muted" style="font-size:12px">${esc(c.source)}</span></summary>`
+      + `<div class="muted" style="white-space:pre-wrap">${esc(c.content)}</div></details>`;
+  });
+  else html += `<div class="panel-line muted">RAG 召回：0 块（未绑关卡、被顺序门禁拦截或本命令无命中）</div>`;
+  if (d.raw) html += `<details class="panel-line" style="margin-top:10px"><summary class="kv">原始模型输出（含协议行）</summary><div class="muted" style="white-space:pre-wrap">${esc(d.raw)}</div></details>`;
   $("panel").innerHTML = html;
 }
 
@@ -201,10 +240,28 @@ async function send() {
   if (!deviceId) return fail(freeMode ? "自由描述模式下请先在左侧填写一个设备名（任意称呼，供模型识别）" : "请选择设备");
   if (!command) return;
   $("command").value = "";
+  lastMeta = null; lastDone = null;
+  const box = $("term"); if (box.querySelector(".muted")) box.innerHTML = "";
+  const el = document.createElement("div"); el.className = "msg";
+  el.innerHTML = `<div class="meta">[${esc(deviceId)}] ${esc(command)}</div>`
+    + `<div class="echo"></div><div class="meta foot"></div>`;
+  box.appendChild(el); box.scrollTop = box.scrollHeight;
+  const echoEl = el.querySelector(".echo"), footEl = el.querySelector(".foot");
+  let raw = "";
   try {
-    const resp = await api("/api/gateway/sessions/" + sessionId + "/commands", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId, command }) });
-    log(deviceId, command, resp); showJudgement(resp);
-  } catch (e) { fail(e.message); }
+    await streamCommand(sessionId, deviceId, command, {
+      onToken: (t) => { raw += t; echoEl.textContent = cleanEcho(raw) || "⠋ 生成中…"; box.scrollTop = box.scrollHeight; },
+      onMeta: (m) => { lastMeta = m; showPanel(); },
+      onDone: (d) => {
+        lastDone = d;
+        echoEl.textContent = d.output || "(无回显)";
+        const v = d.judgement || {};
+        footEl.innerHTML = `${esc(d.prompt)} <span class="verdict ${esc(v.verdict || "OK")}">${esc(v.verdict || "OK")}</span> ${esc(v.reason || "")}`;
+        showPanel(); box.scrollTop = box.scrollHeight;
+      },
+      onError: (e) => { echoEl.innerHTML = `<span class="verdict ERROR">ERROR</span> ${esc(e.code || "")}: ${esc(e.message || "失败")}`; }
+    });
+  } catch (e) { echoEl.innerHTML = `<span class="verdict ERROR">ERROR</span> ${esc(e.message)}`; }
 }
 $("send").onclick = send;
 $("command").addEventListener("keydown", e => { if (e.key === "Enter") send(); });

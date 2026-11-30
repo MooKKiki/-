@@ -1,0 +1,1048 @@
+[
+  {
+    "id": "p01-l01",
+    "title": "关卡一  配置网络设备基础参数",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 5,
+    "chunkCount": 21,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p01-l01-s0001",
+      "p01-l01-s0002",
+      "p01-l01-s0003",
+      "p01-l01-s0004",
+      "p01-l01-s0005"
+    ]
+  },
+  {
+    "id": "p01-l02",
+    "title": "关卡二  通过 Console口实现安全登录",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 6,
+    "chunkCount": 14,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p01-l02-s0001",
+      "p01-l02-s0002",
+      "p01-l02-s0003",
+      "p01-l02-s0004",
+      "p01-l02-s0005",
+      "p01-l02-s0006"
+    ]
+  },
+  {
+    "id": "p01-l03",
+    "title": "关卡三  配置Telnet与SSH实现远程管理",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif1"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 8,
+    "chunkCount": 7,
+    "issues": [
+      "资料缺口：本节文字给出了 Telnet 配置，未提供完整的 SSH 配置步骤。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p01-l03-s0001",
+      "p01-l03-s0002",
+      "p01-l03-s0003",
+      "p01-l03-s0004",
+      "p01-l03-s0005",
+      "p01-l03-s0006",
+      "p01-l03-s0007",
+      "p01-l03-s0008"
+    ]
+  },
+  {
+    "id": "p01-l04",
+    "title": "关卡四  部署AAA实现集中认证管理",
+    "projectId": "p01",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif1"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 10,
+    "chunkCount": 5,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p01-l04-s0001",
+      "p01-l04-s0002",
+      "p01-l04-s0003",
+      "p01-l04-s0004",
+      "p01-l04-s0005",
+      "p01-l04-s0006",
+      "p01-l04-s0007",
+      "p01-l04-s0008",
+      "p01-l04-s0009",
+      "p01-l04-s0010"
+    ]
+  },
+  {
+    "id": "p03-l01",
+    "title": "关卡一  运用静态路由实现分支网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2"
+        ]
+      },
+      {
+        "id": "R3",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 27,
+    "chunkCount": 12,
+    "issues": [],
+    "topologyStatus": "incomplete",
+    "contentStatus": "unreviewed",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p03-l01-s0001",
+      "p03-l01-s0002",
+      "p03-l01-s0003",
+      "p03-l01-s0004",
+      "p03-l01-s0005",
+      "p03-l01-s0006",
+      "p03-l01-s0007",
+      "p03-l01-s0008",
+      "p03-l01-s0009",
+      "p03-l01-s0010",
+      "p03-l01-s0011",
+      "p03-l01-s0012",
+      "p03-l01-s0013",
+      "p03-l01-s0014",
+      "p03-l01-s0015",
+      "p03-l01-s0016",
+      "p03-l01-s0017",
+      "p03-l01-s0018",
+      "p03-l01-s0019",
+      "p03-l01-s0020",
+      "p03-l01-s0021",
+      "p03-l01-s0022",
+      "p03-l01-s0023",
+      "p03-l01-s0024",
+      "p03-l01-s0025",
+      "p03-l01-s0026",
+      "p03-l01-s0027"
+    ]
+  },
+  {
+    "id": "p03-l02",
+    "title": "关卡二  运用动态路由协议实现多园区网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "LoopBack0"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1",
+          "LoopBack0"
+        ]
+      },
+      {
+        "id": "R3",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "LoopBack0"
+        ]
+      }
+    ],
+    "stepCount": 42,
+    "chunkCount": 18,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p03-l02-s0001",
+      "p03-l02-s0002",
+      "p03-l02-s0003",
+      "p03-l02-s0004",
+      "p03-l02-s0005",
+      "p03-l02-s0006",
+      "p03-l02-s0007",
+      "p03-l02-s0008",
+      "p03-l02-s0009",
+      "p03-l02-s0010",
+      "p03-l02-s0011",
+      "p03-l02-s0012",
+      "p03-l02-s0013",
+      "p03-l02-s0014",
+      "p03-l02-s0015",
+      "p03-l02-s0016",
+      "p03-l02-s0017",
+      "p03-l02-s0018",
+      "p03-l02-s0019",
+      "p03-l02-s0020",
+      "p03-l02-s0021",
+      "p03-l02-s0022",
+      "p03-l02-s0023",
+      "p03-l02-s0024",
+      "p03-l02-s0025",
+      "p03-l02-s0026",
+      "p03-l02-s0027",
+      "p03-l02-s0028",
+      "p03-l02-s0029",
+      "p03-l02-s0030",
+      "p03-l02-s0031",
+      "p03-l02-s0032",
+      "p03-l02-s0033",
+      "p03-l02-s0034",
+      "p03-l02-s0035",
+      "p03-l02-s0036",
+      "p03-l02-s0037",
+      "p03-l02-s0038",
+      "p03-l02-s0039",
+      "p03-l02-s0040",
+      "p03-l02-s0041",
+      "p03-l02-s0042"
+    ]
+  },
+  {
+    "id": "p03-l03",
+    "title": "关卡三  运用路由重发布实现多协议网络互联",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "R2",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/0",
+          "GigabitEthernet0/0/1"
+        ]
+      },
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "GigabitEthernet0/0/3",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "Vlanif10",
+          "Vlanif20"
+        ]
+      }
+    ],
+    "stepCount": 62,
+    "chunkCount": 20,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p03-l03-s0001",
+      "p03-l03-s0002",
+      "p03-l03-s0003",
+      "p03-l03-s0004",
+      "p03-l03-s0005",
+      "p03-l03-s0006",
+      "p03-l03-s0007",
+      "p03-l03-s0008",
+      "p03-l03-s0009",
+      "p03-l03-s0010",
+      "p03-l03-s0011",
+      "p03-l03-s0012",
+      "p03-l03-s0013",
+      "p03-l03-s0014",
+      "p03-l03-s0015",
+      "p03-l03-s0016",
+      "p03-l03-s0017",
+      "p03-l03-s0018",
+      "p03-l03-s0019",
+      "p03-l03-s0020",
+      "p03-l03-s0021",
+      "p03-l03-s0022",
+      "p03-l03-s0023",
+      "p03-l03-s0024",
+      "p03-l03-s0025",
+      "p03-l03-s0026",
+      "p03-l03-s0027",
+      "p03-l03-s0028",
+      "p03-l03-s0029",
+      "p03-l03-s0030",
+      "p03-l03-s0031",
+      "p03-l03-s0032",
+      "p03-l03-s0033",
+      "p03-l03-s0034",
+      "p03-l03-s0035",
+      "p03-l03-s0036",
+      "p03-l03-s0037",
+      "p03-l03-s0038",
+      "p03-l03-s0039",
+      "p03-l03-s0040",
+      "p03-l03-s0041",
+      "p03-l03-s0042",
+      "p03-l03-s0043",
+      "p03-l03-s0044",
+      "p03-l03-s0045",
+      "p03-l03-s0046",
+      "p03-l03-s0047",
+      "p03-l03-s0048",
+      "p03-l03-s0049",
+      "p03-l03-s0050",
+      "p03-l03-s0051",
+      "p03-l03-s0052",
+      "p03-l03-s0053",
+      "p03-l03-s0054",
+      "p03-l03-s0055",
+      "p03-l03-s0056",
+      "p03-l03-s0057",
+      "p03-l03-s0058",
+      "p03-l03-s0059",
+      "p03-l03-s0060",
+      "p03-l03-s0061",
+      "p03-l03-s0062"
+    ]
+  },
+  {
+    "id": "p03-l04",
+    "title": "关卡四 运用网络地址转换实现园区网访问互联网",
+    "projectId": "p03",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 43,
+    "chunkCount": 15,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p03-l04-s0001",
+      "p03-l04-s0002",
+      "p03-l04-s0003",
+      "p03-l04-s0004",
+      "p03-l04-s0005",
+      "p03-l04-s0006",
+      "p03-l04-s0007",
+      "p03-l04-s0008",
+      "p03-l04-s0009",
+      "p03-l04-s0010",
+      "p03-l04-s0011",
+      "p03-l04-s0012",
+      "p03-l04-s0013",
+      "p03-l04-s0014",
+      "p03-l04-s0015",
+      "p03-l04-s0016",
+      "p03-l04-s0017",
+      "p03-l04-s0018",
+      "p03-l04-s0019",
+      "p03-l04-s0020",
+      "p03-l04-s0021",
+      "p03-l04-s0022",
+      "p03-l04-s0023",
+      "p03-l04-s0024",
+      "p03-l04-s0025",
+      "p03-l04-s0026",
+      "p03-l04-s0027",
+      "p03-l04-s0028",
+      "p03-l04-s0029",
+      "p03-l04-s0030",
+      "p03-l04-s0031",
+      "p03-l04-s0032",
+      "p03-l04-s0033",
+      "p03-l04-s0034",
+      "p03-l04-s0035",
+      "p03-l04-s0036",
+      "p03-l04-s0037",
+      "p03-l04-s0038",
+      "p03-l04-s0039",
+      "p03-l04-s0040",
+      "p03-l04-s0041",
+      "p03-l04-s0042",
+      "p03-l04-s0043"
+    ]
+  },
+  {
+    "id": "p05-l01",
+    "title": "关卡一  配置链路聚合提升带宽与可靠性",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Eth-Trunk0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "GigabitEthernet0/0/3",
+          "GigabitEthernet0/0/4",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif100"
+        ]
+      },
+      {
+        "id": "S4",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Eth-Trunk0",
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/2",
+          "Ethernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 33,
+    "chunkCount": 14,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p05-l01-s0001",
+      "p05-l01-s0002",
+      "p05-l01-s0003",
+      "p05-l01-s0004",
+      "p05-l01-s0005",
+      "p05-l01-s0006",
+      "p05-l01-s0007",
+      "p05-l01-s0008",
+      "p05-l01-s0009",
+      "p05-l01-s0010",
+      "p05-l01-s0011",
+      "p05-l01-s0012",
+      "p05-l01-s0013",
+      "p05-l01-s0014",
+      "p05-l01-s0015",
+      "p05-l01-s0016",
+      "p05-l01-s0017",
+      "p05-l01-s0018",
+      "p05-l01-s0019",
+      "p05-l01-s0020",
+      "p05-l01-s0021",
+      "p05-l01-s0022",
+      "p05-l01-s0023",
+      "p05-l01-s0024",
+      "p05-l01-s0025",
+      "p05-l01-s0026",
+      "p05-l01-s0027",
+      "p05-l01-s0028",
+      "p05-l01-s0029",
+      "p05-l01-s0030",
+      "p05-l01-s0031",
+      "p05-l01-s0032",
+      "p05-l01-s0033"
+    ]
+  },
+  {
+    "id": "p05-l02",
+    "title": "关卡二  运用MSTP消除网络环路",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      },
+      {
+        "id": "S3",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "GigabitEthernet0/0/4"
+        ]
+      },
+      {
+        "id": "S4",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": []
+      }
+    ],
+    "stepCount": 41,
+    "chunkCount": 17,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p05-l02-s0001",
+      "p05-l02-s0002",
+      "p05-l02-s0003",
+      "p05-l02-s0004",
+      "p05-l02-s0005",
+      "p05-l02-s0006",
+      "p05-l02-s0007",
+      "p05-l02-s0008",
+      "p05-l02-s0009",
+      "p05-l02-s0010",
+      "p05-l02-s0011",
+      "p05-l02-s0012",
+      "p05-l02-s0013",
+      "p05-l02-s0014",
+      "p05-l02-s0015",
+      "p05-l02-s0016",
+      "p05-l02-s0017",
+      "p05-l02-s0018",
+      "p05-l02-s0019",
+      "p05-l02-s0020",
+      "p05-l02-s0021",
+      "p05-l02-s0022",
+      "p05-l02-s0023",
+      "p05-l02-s0024",
+      "p05-l02-s0025",
+      "p05-l02-s0026",
+      "p05-l02-s0027",
+      "p05-l02-s0028",
+      "p05-l02-s0029",
+      "p05-l02-s0030",
+      "p05-l02-s0031",
+      "p05-l02-s0032",
+      "p05-l02-s0033",
+      "p05-l02-s0034",
+      "p05-l02-s0035",
+      "p05-l02-s0036",
+      "p05-l02-s0037",
+      "p05-l02-s0038",
+      "p05-l02-s0039",
+      "p05-l02-s0040",
+      "p05-l02-s0041"
+    ]
+  },
+  {
+    "id": "p05-l03",
+    "title": "关卡三  运用VRRP实现网关冗余",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif10",
+          "Vlanif20"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif20",
+          "Vlanif10"
+        ]
+      }
+    ],
+    "stepCount": 18,
+    "chunkCount": 10,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p05-l03-s0001",
+      "p05-l03-s0002",
+      "p05-l03-s0003",
+      "p05-l03-s0004",
+      "p05-l03-s0005",
+      "p05-l03-s0006",
+      "p05-l03-s0007",
+      "p05-l03-s0008",
+      "p05-l03-s0009",
+      "p05-l03-s0010",
+      "p05-l03-s0011",
+      "p05-l03-s0012",
+      "p05-l03-s0013",
+      "p05-l03-s0014",
+      "p05-l03-s0015",
+      "p05-l03-s0016",
+      "p05-l03-s0017",
+      "p05-l03-s0018"
+    ]
+  },
+  {
+    "id": "p05-l04",
+    "title": "关卡四  综合部署MSTP与VRRP实现高可靠网络",
+    "projectId": "p05",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif10",
+          "GigabitEthernet0/0/5"
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Vlanif20",
+          "GigabitEthernet0/0/5"
+        ]
+      }
+    ],
+    "stepCount": 6,
+    "chunkCount": 9,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p05-l04-s0001",
+      "p05-l04-s0002",
+      "p05-l04-s0003",
+      "p05-l04-s0004",
+      "p05-l04-s0005",
+      "p05-l04-s0006"
+    ]
+  },
+  {
+    "id": "p06-l01",
+    "title": "关卡一  运用端口安全实现接入层MAC地址控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2"
+        ]
+      }
+    ],
+    "stepCount": 11,
+    "chunkCount": 14,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p06-l01-s0001",
+      "p06-l01-s0002",
+      "p06-l01-s0003",
+      "p06-l01-s0004",
+      "p06-l01-s0005",
+      "p06-l01-s0006",
+      "p06-l01-s0007",
+      "p06-l01-s0008",
+      "p06-l01-s0009",
+      "p06-l01-s0010",
+      "p06-l01-s0011"
+    ]
+  },
+  {
+    "id": "p06-l02",
+    "title": "关卡二  运用基本ACL实现基于源IP地址的访问控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 38,
+    "chunkCount": 16,
+    "issues": [
+      "资料核对：本节命令有 pport、ip address10.1.12.1 等疑似笔误；原文配置拒绝 192.168.1.0/24 和 192.168.2.0/24，后面的问答却使用了不同规则。下列原文保留供复核，不作为已验证的配置或判定依据。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p06-l02-s0001",
+      "p06-l02-s0002",
+      "p06-l02-s0003",
+      "p06-l02-s0004",
+      "p06-l02-s0005",
+      "p06-l02-s0006",
+      "p06-l02-s0007",
+      "p06-l02-s0008",
+      "p06-l02-s0009",
+      "p06-l02-s0010",
+      "p06-l02-s0011",
+      "p06-l02-s0012",
+      "p06-l02-s0013",
+      "p06-l02-s0014",
+      "p06-l02-s0015",
+      "p06-l02-s0016",
+      "p06-l02-s0017",
+      "p06-l02-s0018",
+      "p06-l02-s0019",
+      "p06-l02-s0020",
+      "p06-l02-s0021",
+      "p06-l02-s0022",
+      "p06-l02-s0023",
+      "p06-l02-s0024",
+      "p06-l02-s0025",
+      "p06-l02-s0026",
+      "p06-l02-s0027",
+      "p06-l02-s0028",
+      "p06-l02-s0029",
+      "p06-l02-s0030",
+      "p06-l02-s0031",
+      "p06-l02-s0032",
+      "p06-l02-s0033",
+      "p06-l02-s0034",
+      "p06-l02-s0035",
+      "p06-l02-s0036",
+      "p06-l02-s0037",
+      "p06-l02-s0038"
+    ]
+  },
+  {
+    "id": "p06-l03",
+    "title": "关卡三  运用高级ACL实现多条件精细访问控制",
+    "projectId": "p06",
+    "devices": [
+      {
+        "id": "S1",
+        "name": "HUAWEI",
+        "kind": "switch",
+        "interfaces": [
+          "Ethernet0/0/1",
+          "Ethernet0/0/2",
+          "Ethernet0/0/3",
+          "GigabitEthernet0/0/1",
+          "Vlanif10",
+          "Vlanif20",
+          "Vlanif30",
+          "Vlanif40"
+        ]
+      },
+      {
+        "id": "R1",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1",
+          "GigabitEthernet0/0/0"
+        ]
+      }
+    ],
+    "stepCount": 42,
+    "chunkCount": 13,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p06-l03-s0001",
+      "p06-l03-s0002",
+      "p06-l03-s0003",
+      "p06-l03-s0004",
+      "p06-l03-s0005",
+      "p06-l03-s0006",
+      "p06-l03-s0007",
+      "p06-l03-s0008",
+      "p06-l03-s0009",
+      "p06-l03-s0010",
+      "p06-l03-s0011",
+      "p06-l03-s0012",
+      "p06-l03-s0013",
+      "p06-l03-s0014",
+      "p06-l03-s0015",
+      "p06-l03-s0016",
+      "p06-l03-s0017",
+      "p06-l03-s0018",
+      "p06-l03-s0019",
+      "p06-l03-s0020",
+      "p06-l03-s0021",
+      "p06-l03-s0022",
+      "p06-l03-s0023",
+      "p06-l03-s0024",
+      "p06-l03-s0025",
+      "p06-l03-s0026",
+      "p06-l03-s0027",
+      "p06-l03-s0028",
+      "p06-l03-s0029",
+      "p06-l03-s0030",
+      "p06-l03-s0031",
+      "p06-l03-s0032",
+      "p06-l03-s0033",
+      "p06-l03-s0034",
+      "p06-l03-s0035",
+      "p06-l03-s0036",
+      "p06-l03-s0037",
+      "p06-l03-s0038",
+      "p06-l03-s0039",
+      "p06-l03-s0040",
+      "p06-l03-s0041",
+      "p06-l03-s0042"
+    ]
+  },
+  {
+    "id": "p07-l01",
+    "title": "关卡一  方案拟制",
+    "projectId": "p07",
+    "devices": [],
+    "stepCount": 0,
+    "chunkCount": 6,
+    "issues": [
+      "资料缺口：当前无图版本未提供本关卡的方案正文；本关卡只提供综合组网拓扑图。",
+      "文字中没有可确认的设备配置；当前仅提供资料。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": []
+  },
+  {
+    "id": "p07-l02",
+    "title": "关卡二  网络组建",
+    "projectId": "p07",
+    "devices": [],
+    "stepCount": 0,
+    "chunkCount": 33,
+    "issues": [
+      "文字中没有可确认的设备配置；当前仅提供资料。",
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": []
+  },
+  {
+    "id": "p07-l03",
+    "title": "关卡三  访问控制",
+    "projectId": "p07",
+    "devices": [
+      {
+        "id": "R5",
+        "name": "HUAWEI",
+        "kind": "router",
+        "interfaces": [
+          "GigabitEthernet0/0/1"
+        ]
+      }
+    ],
+    "stepCount": 14,
+    "chunkCount": 4,
+    "issues": [
+      "教材资料已导入；命令条目尚未逐项核验，复杂协议效果不代表已支持。"
+    ],
+    "topologyStatus": "incomplete",
+    "contentStatus": "partial",
+    "behaviorStatus": "unsupported",
+    "passable": false,
+    "requiredTaskIds": [
+      "p07-l03-s0001",
+      "p07-l03-s0002",
+      "p07-l03-s0003",
+      "p07-l03-s0004",
+      "p07-l03-s0005",
+      "p07-l03-s0006",
+      "p07-l03-s0007",
+      "p07-l03-s0008",
+      "p07-l03-s0009",
+      "p07-l03-s0010",
+      "p07-l03-s0011",
+      "p07-l03-s0012",
+      "p07-l03-s0013",
+      "p07-l03-s0014"
+    ]
+  }
+]

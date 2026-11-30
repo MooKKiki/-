@@ -1,37 +1,50 @@
 package com.hmlab.ensp.gateway;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hmlab.ensp.gateway.GatewayTypes.ChatMessage;
 import com.hmlab.ensp.gateway.GatewayTypes.SceneRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import static org.assertj.core.api.Assertions.*;
 
-/** 会话存储测试：历史封顶压缩保留锚点与最近交互，空闲会话被定时回收。 */
+/** 会话存储测试：短期窗口裁剪只保留最近轮次，运行期可替换场景，空闲会话被定时回收。 */
 class SessionStoreTest {
     private static final SceneRequest SCENE = new SceneRequest("t", "", List.of(), List.of());
 
-    @Test void compressKeepsAnchorAndRecentAndStaysUnderCap() {
+    @Test void trimRecentKeepsOnlyLastTurnsAndDropsOld() {
         var store = new SessionStore();
         var s = store.create(SCENE, "{}");
-        s.history.add(new ChatMessage("user", "场景交代"));
-        s.history.add(new ChatMessage("assistant", "已记住"));
         for (int i = 0; i < 300; i++) s.history.add(new ChatMessage(i % 2 == 0 ? "user" : "assistant", "m" + i));
 
-        SessionStore.compress(s);
+        SessionStore.trimRecent(s);
 
-        assertThat(s.history).hasSizeLessThanOrEqualTo(SessionStore.KEEP_RECENT + 4);
-        assertThat(s.history.get(0).content()).isEqualTo("场景交代");        // 锚点保留
-        assertThat(s.history.get(1).content()).isEqualTo("已记住");
-        assertThat(s.history).anyMatch(m -> m.content().startsWith("[系统压缩]")); // 中段折叠为摘要
-        assertThat(s.history.getLast().content()).isEqualTo("m299");          // 最近交互保留
+        assertThat(s.history).hasSize(2 * SessionStore.RECENT_TURNS);        // 窗口封顶
+        assertThat(s.history.getFirst().content())
+            .isEqualTo("m" + (300 - 2 * SessionStore.RECENT_TURNS));         // 早期被丢弃
+        assertThat(s.history.getLast().content()).isEqualTo("m299");         // 最近交互保留
     }
 
-    @Test void compressIsNoOpUnderCap() {
+    @Test void trimRecentIsNoOpUnderCap() {
         var s = new SessionStore().create(SCENE, "{}");
-        for (int i = 0; i < SessionStore.MAX_MESSAGES; i++) s.history.add(new ChatMessage("user", "m" + i));
+        for (int i = 0; i < 2 * SessionStore.RECENT_TURNS; i++) s.history.add(new ChatMessage("user", "m" + i));
         int before = s.history.size();
-        SessionStore.compress(s);
+        SessionStore.trimRecent(s);
         assertThat(s.history).hasSize(before);
+    }
+
+    @Test void updateSceneReplacesSceneAndCanonical() {
+        var store = new SessionStore();
+        var s = store.create(SCENE, "{}");
+        var updated = new SceneRequest("t2", "p03-l01", List.of(), List.of());
+
+        s.updateScene(updated, "{\"n\":2}");
+
+        assertThat(s.scene).isSameAs(updated);
+        assertThat(s.scene.scene()).isEqualTo("t2");
+        assertThat(s.canonicalScene).isEqualTo("{\"n\":2}");
     }
 
     @Test void getRefreshesTouchAndEvictIdleRemovesStale() {
@@ -53,5 +66,44 @@ class SessionStoreTest {
         assertThat(store.delete(s.id)).isTrue();
         assertThat(store.get(s.id)).isNull();
         assertThat(store.delete(s.id)).isFalse();
+    }
+
+    @Test void restoresSessionStateFromJsonlSnapshot(@TempDir Path dir) {
+        var file = dir.resolve("session-store.jsonl");
+        var mapper = new ObjectMapper();
+        var p1 = new SessionPersistence(mapper, true, file.toString());
+        var first = new SessionStore(p1);
+        var s = first.create(SCENE, "{}");
+        s.history.add(new ChatMessage("user", "system-view"));
+        s.history.add(new ChatMessage("assistant", "<Huawei>"));
+        s.lastPrompt.put("SW1", "<Huawei>");
+        s.putOrderState("SW1", new SessionStore.OrderState(Set.of("system-view"), 1));
+        first.save(s);
+        p1.close();
+
+        var p2 = new SessionPersistence(mapper, true, file.toString());
+        var second = new SessionStore(p2);
+        var restored = second.get(s.id);
+        assertThat(restored).isNotNull();
+        assertThat(restored.history).extracting(ChatMessage::content).containsExactly("system-view", "<Huawei>");
+        assertThat(restored.lastPrompt).containsEntry("SW1", "<Huawei>");
+        assertThat(restored.orderState("SW1").completedActions()).containsExactly("system-view");
+        assertThat(restored.orderState("SW1").revision()).isEqualTo(1L);
+        p2.close();
+    }
+
+    @Test void deletedSessionIsNotRestored(@TempDir Path dir) {
+        var file = dir.resolve("session-store.jsonl");
+        var mapper = new ObjectMapper();
+        var p1 = new SessionPersistence(mapper, true, file.toString());
+        var first = new SessionStore(p1);
+        var s = first.create(SCENE, "{}");
+        assertThat(first.delete(s.id)).isTrue();
+        p1.close();
+
+        var p2 = new SessionPersistence(mapper, true, file.toString());
+        var second = new SessionStore(p2);
+        assertThat(second.get(s.id)).isNull();
+        p2.close();
     }
 }

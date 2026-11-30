@@ -1,0 +1,125 @@
+{
+  "chunkerVersion": "semantic-section-v2",
+  "chunkCount": 248,
+  "meanLength": 244.1,
+  "p50": 171,
+  "p95": 553,
+  "maxLength": 1013,
+  "distribution": {
+    "under40": 3,
+    "b40to100": 54,
+    "b100to300": 117,
+    "b300to500": 46,
+    "over500": 28
+  },
+  "dropped": 0,
+  "short": 3,
+  "types": {
+    "concept": 135,
+    "configuration": 88,
+    "output_sample": 25
+  },
+  "reviewStatus": {
+    "conflict": 37,
+    "unreviewed": 205,
+    "verified": 6
+  },
+  "stepCoverage": {
+    "p01-l01": {
+      "steps": 5,
+      "covered": 5,
+      "ratio": 1.0
+    },
+    "p01-l02": {
+      "steps": 6,
+      "covered": 6,
+      "ratio": 1.0
+    },
+    "p01-l03": {
+      "steps": 8,
+      "covered": 8,
+      "ratio": 1.0
+    },
+    "p01-l04": {
+      "steps": 10,
+      "covered": 10,
+      "ratio": 1.0
+    },
+    "p03-l01": {
+      "steps": 27,
+      "covered": 27,
+      "ratio": 1.0
+    },
+    "p03-l02": {
+      "steps": 42,
+      "covered": 42,
+      "ratio": 1.0
+    },
+    "p03-l03": {
+      "steps": 62,
+      "covered": 62,
+      "ratio": 1.0
+    },
+    "p03-l04": {
+      "steps": 43,
+      "covered": 43,
+      "ratio": 1.0
+    },
+    "p05-l01": {
+      "steps": 33,
+      "covered": 33,
+      "ratio": 1.0
+    },
+    "p05-l02": {
+      "steps": 41,
+      "covered": 41,
+      "ratio": 1.0
+    },
+    "p05-l03": {
+      "steps": 18,
+      "covered": 18,
+      "ratio": 1.0
+    },
+    "p05-l04": {
+      "steps": 6,
+      "covered": 6,
+      "ratio": 1.0
+    },
+    "p06-l01": {
+      "steps": 11,
+      "covered": 11,
+      "ratio": 1.0
+    },
+    "p06-l02": {
+      "steps": 38,
+      "covered": 38,
+      "ratio": 1.0
+    },
+    "p06-l03": {
+      "steps": 42,
+      "covered": 42,
+      "ratio": 1.0
+    },
+    "p07-l01": {
+      "steps": 0,
+      "covered": 0,
+      "ratio": 1.0
+    },
+    "p07-l02": {
+      "steps": 0,
+      "covered": 0,
+      "ratio": 1.0
+    },
+    "p07-l03": {
+      "steps": 14,
+      "covered": 14,
+      "ratio": 1.0
+    }
+  },
+  "embedding": {
+    "provider": "text-embedding-v4",
+    "model": "text-embedding-v4",
+    "dimension": 1024,
+    "templateVersion": "retrieval-v2"
+  }
+}

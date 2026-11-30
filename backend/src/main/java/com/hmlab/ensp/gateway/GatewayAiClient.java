@@ -39,30 +39,44 @@ public class GatewayAiClient implements GatewayModel {
     }
     @Override public String model() { return properties.model() == null ? "" : properties.model(); }
 
+    /** 校验并返回 /chat/completions 端点：必须 HTTPS（本地回环允许 HTTP），无 user-info/query/fragment。 */
+    private URI resolveEndpoint() {
+        URI endpoint = URI.create(properties.baseUrl().replaceAll("/+$", "") + "/chat/completions");
+        boolean local = "127.0.0.1".equals(endpoint.getHost()) || "localhost".equals(endpoint.getHost());
+        if (!("https".equals(endpoint.getScheme()) || (local && "http".equals(endpoint.getScheme())))
+            || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null)
+            throw new SimulationException("AI_ENDPOINT_INVALID", "模型地址必须为 HTTPS API 基础地址；本地测试可用 HTTP。", 503);
+        return endpoint;
+    }
+
+    private static SimulationException upstreamError(int status) {
+        String hint = switch (status) {
+            case 401, 403 -> "模型认证失败，请检查本地 API Key 和服务权限。";
+            case 429 -> "模型服务限流或额度不足，请稍后重试。";
+            default -> "模型请求失败（HTTP " + status + "），请检查地址与模型配置。";
+        };
+        return new SimulationException("AI_UPSTREAM_ERROR", hint, 502);
+    }
+
+    private java.net.http.HttpRequest buildRequest(URI endpoint, String system, List<ChatMessage> history, boolean stream)
+        throws com.fasterxml.jackson.core.JsonProcessingException {
+        var messages = new ArrayList<Map<String, String>>();
+        messages.add(Map.of("role", "system", "content", system));
+        for (ChatMessage m : history) messages.add(Map.of("role", m.role(), "content", m.content()));
+        var requestBody = Map.of("model", properties.model(), "stream", stream, "messages", messages);
+        var builder = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(properties.timeoutSeconds()))
+            .header("Content-Type", "application/json").header("Authorization", "Bearer " + properties.apiKey());
+        if (stream) builder.header("Accept", "text/event-stream");
+        return builder.POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(requestBody), StandardCharsets.UTF_8)).build();
+    }
+
     @Override public String reply(String system, List<ChatMessage> history) {
         if (!configured()) throw new SimulationException("AI_NOT_CONFIGURED", "请先在后端配置 AI_BASE_URL、AI_MODEL、AI_API_KEY，再重启服务。", 503);
         try {
-            URI endpoint = URI.create(properties.baseUrl().replaceAll("/+$", "") + "/chat/completions");
-            boolean local = "127.0.0.1".equals(endpoint.getHost()) || "localhost".equals(endpoint.getHost());
-            if (!("https".equals(endpoint.getScheme()) || (local && "http".equals(endpoint.getScheme())))
-                || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null)
-                throw new SimulationException("AI_ENDPOINT_INVALID", "模型地址必须为 HTTPS API 基础地址；本地测试可用 HTTP。", 503);
-            var messages = new ArrayList<Map<String, String>>();
-            messages.add(Map.of("role", "system", "content", system));
-            for (ChatMessage m : history) messages.add(Map.of("role", m.role(), "content", m.content()));
-            var requestBody = Map.of("model", properties.model(), "stream", false, "messages", messages);
-            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(properties.timeoutSeconds()))
-                .header("Content-Type", "application/json").header("Authorization", "Bearer " + properties.apiKey())
-                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(requestBody), StandardCharsets.UTF_8)).build();
+            URI endpoint = resolveEndpoint();
+            var request = buildRequest(endpoint, system, history, false);
             var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                String hint = switch (response.statusCode()) {
-                    case 401, 403 -> "模型认证失败，请检查本地 API Key 和服务权限。";
-                    case 429 -> "模型服务限流或额度不足，请稍后重试。";
-                    default -> "模型请求失败（HTTP " + response.statusCode() + "），请检查地址与模型配置。";
-                };
-                throw new SimulationException("AI_UPSTREAM_ERROR", hint, 502);
-            }
+            if (response.statusCode() < 200 || response.statusCode() >= 300) throw upstreamError(response.statusCode());
             if (response.body().length() > 400000) throw new IllegalArgumentException("oversized response");
             var root = mapper.readTree(response.body());
             var choice = root.path("choices").path(0);
@@ -71,6 +85,39 @@ public class GatewayAiClient implements GatewayModel {
             var content = choice.path("message").path("content");
             if (!content.isTextual()) throw new SimulationException("AI_INVALID_RESPONSE", "模型未返回有效文本。", 502);
             return content.textValue();
+        } catch (SimulationException ex) { throw ex; }
+        catch (java.net.http.HttpTimeoutException ex) { throw new SimulationException("AI_TIMEOUT", "模型响应超时，不会自动重试。", 504); }
+        catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new SimulationException("AI_INTERRUPTED", "分析已中断。", 503); }
+        catch (java.io.IOException ex) { throw new SimulationException("AI_UNREACHABLE", "无法访问模型服务，请检查网络和 API 地址。", 502); }
+        catch (RuntimeException ex) { throw new SimulationException("AI_INVALID_RESPONSE", "模型配置或返回格式无效。", 502); }
+    }
+
+    /**
+     * 流式调用：以 stream=true 请求，逐行解析 OpenAI 兼容 SSE（data: {...}），
+     * 把 choices[0].delta.content 增量回调 onDelta；遇 data: [DONE] 正常结束，否则视为不完整。
+     */
+    @Override public void replyStream(String system, List<ChatMessage> history, java.util.function.Consumer<String> onDelta) {
+        if (!configured()) throw new SimulationException("AI_NOT_CONFIGURED", "请先在后端配置 AI_BASE_URL、AI_MODEL、AI_API_KEY，再重启服务。", 503);
+        try {
+            URI endpoint = resolveEndpoint();
+            var request = buildRequest(endpoint, system, history, true);
+            var response = http.send(request, HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) throw upstreamError(response.statusCode());
+            boolean done = false;
+            var it = response.body().iterator();
+            while (it.hasNext()) {
+                String line = it.next();
+                if (line == null) continue;
+                line = line.trim();
+                if (!line.startsWith("data:")) continue;
+                String payload = line.substring("data:".length()).trim();
+                if (payload.isEmpty()) continue;
+                if ("[DONE]".equals(payload)) { done = true; break; }
+                var root = mapper.readTree(payload);
+                var delta = root.path("choices").path(0).path("delta").path("content");
+                if (delta.isTextual() && !delta.textValue().isEmpty()) onDelta.accept(delta.textValue());
+            }
+            if (!done) throw new SimulationException("AI_INCOMPLETE", "模型流式响应未正常结束，请重试。", 502);
         } catch (SimulationException ex) { throw ex; }
         catch (java.net.http.HttpTimeoutException ex) { throw new SimulationException("AI_TIMEOUT", "模型响应超时，不会自动重试。", 504); }
         catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new SimulationException("AI_INTERRUPTED", "分析已中断。", 503); }

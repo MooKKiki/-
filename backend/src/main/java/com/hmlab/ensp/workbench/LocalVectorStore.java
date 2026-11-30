@@ -4,14 +4,19 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** In-memory vector store for the versioned local release; replaceable by pgvector/Qdrant later. */
+/**
+ * 进程内向量索引：v1 为本地哈希基线，v2 为远程 embedding 发布物。
+ * 远程向量只接受外部传入的查询向量；本地哈希才支持直接由文本生成向量。
+ */
 public final class LocalVectorStore {
     public record Hit(String id, double score) {}
     private final Map<String, double[]> vectors;
     private final int dimension;
+    private final String provider;
 
-    public LocalVectorStore(List<KnowledgeCatalog.VectorRecord> records, int dimension) {
+    public LocalVectorStore(List<KnowledgeCatalog.VectorRecord> records, int dimension, String provider) {
         this.dimension = dimension;
+        this.provider = provider == null ? "" : provider;
         Map<String, double[]> copy = new HashMap<>();
         for (var record : records) {
             double[] values = new double[dimension];
@@ -21,19 +26,34 @@ public final class LocalVectorStore {
         vectors = Map.copyOf(copy);
     }
 
-    public boolean available() { return !vectors.isEmpty(); }
+    public LocalVectorStore(List<KnowledgeCatalog.VectorRecord> records, int dimension) {
+        this(records, dimension, "local-hash-v1");
+    }
 
+    public boolean available() { return !vectors.isEmpty(); }
+    public int dimension() { return dimension; }
+    public String provider() { return provider; }
+    public boolean localHash() { return "local-hash-v1".equals(provider); }
+
+    /** 文本检索：仅本地哈希向量可用；真实 embedding 必须调用 {@link #search(double[], Set, int, double)}。 */
     public List<Hit> search(String text, Set<String> allowedIds, int limit) {
-        if (!available() || text == null || text.isBlank() || limit <= 0) return List.of();
-        double[] query = embed(text, dimension);
-        return vectors.entrySet().stream()
-                .filter(entry -> allowedIds == null || allowedIds.contains(entry.getKey()))
-                .map(entry -> new Hit(entry.getKey(), cosine(query, entry.getValue())))
-                // Hash vectors are a deterministic development baseline; keep a conservative
-                // similarity floor so unrelated text cannot create evidence by itself.
-                .filter(hit -> hit.score() >= 0.30 && Double.isFinite(hit.score()))
-                .sorted(Comparator.comparingDouble(Hit::score).reversed().thenComparing(Hit::id))
-                .limit(limit).toList();
+        if (!localHash() || text == null || text.isBlank()) return List.of();
+        return search(embed(text, dimension), allowedIds, limit, 0.30);
+    }
+
+    public List<Hit> search(double[] query, Set<String> allowedIds, int limit, double minScore) {
+        if (!available() || query == null || query.length != dimension || limit <= 0) return List.of();
+        var hits = new ArrayList<Hit>();
+        for (var entry : vectors.entrySet()) {
+            if (allowedIds != null && !allowedIds.contains(entry.getKey())) continue;
+            double score = cosine(query, entry.getValue());
+            if (score >= minScore && Double.isFinite(score)) hits.add(new Hit(entry.getKey(), score));
+        }
+        hits.sort((a, b) -> {
+            int byScore = Double.compare(b.score(), a.score());
+            return byScore != 0 ? byScore : a.id().compareTo(b.id());
+        });
+        return hits.size() <= limit ? List.copyOf(hits) : List.copyOf(hits.subList(0, limit));
     }
 
     public static double[] embed(String text, int dimension) {

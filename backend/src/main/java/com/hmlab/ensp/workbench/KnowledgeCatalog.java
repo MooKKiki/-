@@ -2,6 +2,8 @@ package com.hmlab.ensp.workbench;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +20,8 @@ public class KnowledgeCatalog {
                         String topologyStatus, String contentStatus, String behaviorStatus,
                         boolean passable, List<String> requiredTaskIds) {}
     public record Chunk(String id, String levelId, String deviceId, String type, String content,
-                        String reviewStatus, String source, List<String> commands, List<String> entities) {}
+                        String reviewStatus, String source, List<String> commands, List<String> entities,
+                        String parentId, Integer blockId, Integer seq, List<String> headingPath, Integer charLen) {}
     public record Step(String id, String levelId, String deviceId, int order, String command,
                        String raw, String requiredView, String context, String reviewStatus,
                        String source, String chunkId) {}
@@ -36,8 +39,9 @@ public class KnowledgeCatalog {
                               String executionSupport, String reviewStatus) {}
     public record VectorRecord(String id, List<Double> values, String contentHash,
                                String provider, String model) {}
+    /** 发布物声明的向量方案；v1 为本地哈希，v2 为远程 text-embedding-v4。 */
+    public record Embedding(String provider, String model, int dimension) {}
 
-    private static final int VECTOR_DIMENSION = 128;
     private final List<Level> levels;
     private final List<Chunk> chunks;
     private final List<Step> steps;
@@ -45,17 +49,29 @@ public class KnowledgeCatalog {
     private final List<Task> tasks;
     private final List<CommandSpec> commandSpecs;
     private final String version;
+    private final Embedding embedding;
     private final LocalVectorStore vectorStore;
+    private final String release;
 
+    /** 测试直连：默认读取 knowledge/v1，保持与旧发布物兼容。 */
     public KnowledgeCatalog(ObjectMapper mapper) {
+        this(mapper, "v1");
+    }
+
+    @Autowired
+    public KnowledgeCatalog(ObjectMapper mapper, @Value("${knowledge.release:v1}") String release) {
+        this.release = release == null || release.isBlank() ? "v1" : release.trim();
         try {
             JsonNode manifest = mapper.readTree(bytes("manifest.json"));
             version = requiredText(manifest, "version");
-            JsonNode embedding = manifest.path("embedding");
-            if (!"local-hash-v1".equals(embedding.path("provider").asText())
-                    || embedding.path("dimension").asInt() != VECTOR_DIMENSION) {
+            JsonNode meta = manifest.path("embedding");
+            String provider = meta.path("provider").asText("");
+            String model = meta.path("model").asText("");
+            int dimension = meta.path("dimension").asInt(0);
+            if (provider.isBlank() || model.isBlank() || dimension <= 0) {
                 throw new IllegalStateException("Unsupported knowledge embedding metadata");
             }
+            embedding = new Embedding(provider, model, dimension);
             Set<String> expected = Set.of("levels.json", "steps.jsonl", "chunks.jsonl",
                     "topology.jsonl", "tasks.jsonl", "command-specs.jsonl", "vectors.jsonl");
             Set<String> actual = new HashSet<>();
@@ -72,8 +88,8 @@ public class KnowledgeCatalog {
             tasks = readLines(mapper, "tasks.jsonl", Task.class);
             commandSpecs = readLines(mapper, "command-specs.jsonl", CommandSpec.class);
             List<VectorRecord> vectors = readLines(mapper, "vectors.jsonl", VectorRecord.class);
-            validateVectors(vectors, chunks);
-            vectorStore = new LocalVectorStore(vectors, VECTOR_DIMENSION);
+            validateVectors(vectors, chunks, dimension);
+            vectorStore = new LocalVectorStore(vectors, dimension, provider);
         } catch (Exception ex) {
             throw new IllegalStateException("Cannot load verified knowledge release files", ex);
         }
@@ -94,12 +110,12 @@ public class KnowledgeCatalog {
         }
         return List.copyOf(result);
     }
-    private static void validateVectors(List<VectorRecord> vectors, List<Chunk> chunks) throws Exception {
+    private static void validateVectors(List<VectorRecord> vectors, List<Chunk> chunks, int dimension) throws Exception {
         Set<String> chunkIds = chunks.stream().map(Chunk::id).collect(java.util.stream.Collectors.toSet());
         if (vectors.size() != chunks.size()) throw new IllegalStateException("Vector/chunk count mismatch");
         Set<String> seen = new HashSet<>();
         for (VectorRecord vector : vectors) {
-            if (!chunkIds.contains(vector.id()) || !seen.add(vector.id()) || vector.values().size() != VECTOR_DIMENSION) {
+            if (!chunkIds.contains(vector.id()) || !seen.add(vector.id()) || vector.values().size() != dimension) {
                 throw new IllegalStateException("Invalid vector record: " + vector.id());
             }
             for (Double value : vector.values()) if (value == null || !Double.isFinite(value)) {
@@ -108,12 +124,14 @@ public class KnowledgeCatalog {
         }
     }
     private byte[] bytes(String file) throws IOException {
-        try (var input = getClass().getResourceAsStream("/knowledge/v1/" + file)) {
+        try (var input = getClass().getResourceAsStream("/knowledge/" + release + "/" + file)) {
             if (input == null) throw new IOException("Missing knowledge release file: " + file);
             return input.readAllBytes();
         }
     }
     public String version() { return version; }
+    public String release() { return release; }
+    public Embedding embedding() { return embedding; }
     public List<Level> levels() { return levels; }
     public List<Chunk> chunks() { return chunks; }
     public List<Step> steps() { return steps; }

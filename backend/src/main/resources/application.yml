@@ -13,6 +13,17 @@ simulation:
     api-key: ${AI_API_KEY:}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
     include-stream-usage: ${AI_INCLUDE_STREAM_USAGE:true}
+  # 查询向量化服务（与 ai.local.yml 的 simulation.embedding 同名前缀，后者优先）
+  embedding:
+    enabled: ${EMBEDDING_ENABLED:true}
+    base-url: ${EMBEDDING_BASE_URL:}
+    model: ${EMBEDDING_MODEL:text-embedding-v4}
+    dimension: ${EMBEDDING_DIMENSION:1024}
+    api-key: ${EMBEDDING_API_KEY:}
+    timeout-seconds: ${EMBEDDING_TIMEOUT_SECONDS:5}
+# 知识库发布物版本：v2 为语义切分 + 真实 embedding；回滚改为 v1（产物仍在）
+knowledge:
+  release: ${KNOWLEDGE_RELEASE:v2}
 # gateway 确定性顺序门禁与 RAG 检索参数（默认值与代码内常量一致，不配置即保持现状）
 gateway:
   # 绑定 levelId 的会话先过 CommandOrderValidator，跳步命令不调模型直接 ORDER_ERROR
@@ -21,9 +32,13 @@ gateway:
   session-context:
     enabled: ${GATEWAY_SESSION_CONTEXT_ENABLED:true}
     file: ${GATEWAY_SESSION_CONTEXT_FILE:logs/session-context.jsonl}
+  # 会话状态快照（场景/历史/提示符/顺序状态），重启后自动恢复
+  session-persistence:
+    enabled: ${GATEWAY_SESSION_PERSISTENCE_ENABLED:true}
+    file: ${GATEWAY_SESSION_PERSISTENCE_FILE:logs/session-store.jsonl}
   retrieval:
-    # 向量路开关：false 时只丢语义召回，精确/BM25/实体三路照常
+    # 向量路开关：false 时只走 BM25，提问类查询也退化为关键词召回
     vector-enabled: ${GATEWAY_VECTOR_ENABLED:true}
     # 单次命令最多注入的证据块数与合并字符预算
-    top-k: ${GATEWAY_TOP_K:4}
-    char-budget: ${GATEWAY_CHAR_BUDGET:1500}
+    top-k: ${GATEWAY_TOP_K:3}
+    char-budget: ${GATEWAY_CHAR_BUDGET:700}

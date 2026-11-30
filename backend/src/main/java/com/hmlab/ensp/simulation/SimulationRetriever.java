@@ -2,7 +2,6 @@ package com.hmlab.ensp.simulation;
 
 import com.hmlab.ensp.workbench.KnowledgeCatalog;
 import com.hmlab.ensp.workbench.KnowledgeCatalog.Chunk;
-import com.hmlab.ensp.workbench.KnowledgeCatalog.Step;
 import com.hmlab.ensp.workbench.LocalVectorStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,10 +13,10 @@ import java.util.regex.*;
 import static com.hmlab.ensp.simulation.SimulationTypes.State;
 
 /**
- * AI 仿真终端的知识库检索器：关卡绑定 + 四路召回 + RRF 融合。
- * 语料复用 KnowledgeCatalog 已产出的 chunks/steps，加载期派生三索引：
- * 命令倒排（step→chunk）、chunk BM25 语料、(levelId,正文块)→有序 chunk 块图。
- * 检索阶段：作用域硬过滤 → exact/BM25/entity/vector 四路召回 → RRF → 块去重与 small-to-big 扩块。
+ * AI 仿真终端的知识库检索器：关卡绑定 + BM25/向量二路召回 + RRF 融合。
+ * 语料复用 KnowledgeCatalog 已产出的 chunks，加载期派生 BM25 语料与父块索引。
+ * 路由策略：命令类查询只走 BM25（省掉一次 embedding 往返）；自然语言提问或
+ * BM25 零命中时才叠加向量路，两路结果用 RRF 融合后做父块去重与 small-to-big 扩块。
  */
 @Component
 public class SimulationRetriever {
@@ -28,64 +27,66 @@ public class SimulationRetriever {
     // —— 可调参数：默认值集中常量，Spring 装配时由 gateway.retrieval.* 配置覆盖 ——
     private static final double K1 = 1.5, B = 0.75;
     private static final int RRF_K = 60;
-    private static final int DEFAULT_TOP_K = 4;         // 最多注入证据块数
-    private static final int DEFAULT_CHAR_BUDGET = 1500; // 所有证据合并字符预算
-    private static final int BLOCK_CAP = 600;           // 单块扩块后最大字符
+    private static final double VECTOR_WEIGHT = 0.7; // 向量路相对 BM25 的 RRF 权重
+    private static final int MIN_CHUNK_CHARS = 40;   // 低于此长度的块不进检索索引
+    private static final int DEFAULT_TOP_K = 3;         // 最多注入证据块数
+    private static final int DEFAULT_CHAR_BUDGET = 700; // 所有证据合并字符预算
+    private static final int BLOCK_CAP = 300;           // 单块扩块后最大字符
 
     private final boolean vectorEnabled;
     private final int topK;
     private final int charBudget;
 
     private static final Pattern BLOCK = Pattern.compile("正文块\\s*(\\d+)");
-    private static final Pattern IP = Pattern.compile("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b");
-    private static final Pattern IFACE = Pattern.compile("\\b(?:GigabitEthernet|Ethernet|Eth-Trunk|LoopBack|Vlanif|GE)\\s*\\d+(?:/\\d+){0,2}", Pattern.CASE_INSENSITIVE);
-    private static final Pattern VLAN = Pattern.compile("\\b(?:vlan|VLAN)\\s*(\\d{1,4})\\b");
-    private static final Pattern WHY = Pattern.compile("为什么|作用|含义|什么是|区别|原因");
+    private static final Pattern QUESTION = Pattern.compile("为什么|怎么|如何|作用|含义|什么是|区别|原因|是否|能否|[?？]");
     private static final Pattern TOKEN = Pattern.compile("[a-z0-9]+(?:[./-][a-z0-9]+)*|[\\p{IsHan}]{1,2}");
+    private static final Pattern IFACE_ABBREV = Pattern.compile("(?i)\\b(g|ge)(?=\\d)");
+    private static final Pattern ETH_ABBREV = Pattern.compile("(?i)\\b(e|eth)(?=\\d)");
+    /** VRP 命令缩写 → 全称；索引与查询两侧同时归一化，保证 BM25 对称匹配。 */
+    private static final Map<String, String> CMD_ALIASES = Map.of(
+        "sys", "system-view", "disp", "display", "dis", "display", "int", "interface", "conf", "configuration");
 
     private final KnowledgeCatalog catalog;
+    private final EmbeddingClient embeddingClient;
     private final List<Indexed> index = new ArrayList<>();
     private final Map<String, Chunk> byId = new HashMap<>();
     private final Map<String, Integer> docFreq = new HashMap<>();
     private final Map<String, List<Chunk>> blocks = new LinkedHashMap<>();
-    private final Map<String, List<Step>> stepsByLevel = new HashMap<>();
-    private final Map<String, Set<String>> commandsByChunk = new HashMap<>();
-    private final Map<String, Set<String>> viewsByChunk = new HashMap<>();
     private final double avgLen;
 
     private record Indexed(Chunk chunk, Map<String, Integer> termCount, int len, String blockKey) {}
 
-    /** 测试与直连用法：保持默认配置（向量路开启、top-k=4、预算 1500）。 */
+    /** 测试与直连用法：保持默认配置（向量路开启、top-k=3、预算 700）。 */
     public SimulationRetriever(KnowledgeCatalog catalog) {
-        this(catalog, true, DEFAULT_TOP_K, DEFAULT_CHAR_BUDGET);
+        this(catalog, null, true, DEFAULT_TOP_K, DEFAULT_CHAR_BUDGET);
+    }
+
+    public SimulationRetriever(KnowledgeCatalog catalog, boolean vectorEnabled, int topK, int charBudget) {
+        this(catalog, null, vectorEnabled, topK, charBudget);
     }
 
     @Autowired
-    public SimulationRetriever(KnowledgeCatalog catalog,
+    public SimulationRetriever(KnowledgeCatalog catalog, EmbeddingClient embeddingClient,
             @Value("${gateway.retrieval.vector-enabled:true}") boolean vectorEnabled,
-            @Value("${gateway.retrieval.top-k:4}") int topK,
-            @Value("${gateway.retrieval.char-budget:1500}") int charBudget) {
+            @Value("${gateway.retrieval.top-k:3}") int topK,
+            @Value("${gateway.retrieval.char-budget:700}") int charBudget) {
         this.catalog = catalog;
+        this.embeddingClient = embeddingClient;
         this.vectorEnabled = vectorEnabled;
         this.topK = Math.max(1, topK);
         this.charBudget = Math.max(120, charBudget);
-        // 命令倒排：step.command → step.chunkId
-        for (Step s : catalog.steps()) {
-            stepsByLevel.computeIfAbsent(s.levelId(), k -> new ArrayList<>()).add(s);
-            if (s.chunkId() != null && !s.chunkId().isBlank()) {
-                commandsByChunk.computeIfAbsent(s.chunkId(), k -> new HashSet<>()).add(s.command());
-                if (s.requiredView() != null) viewsByChunk.computeIfAbsent(s.chunkId(), k -> new HashSet<>()).add(s.requiredView());
-            }
-        }
-        // BM25 语料 + 块图
+        // 入索引前过滤噪声：冲突资料与极短块保留在发布物中，但不参与召回。
         int idCounter = 0;
         long totalLen = 0;
         for (Chunk c : catalog.chunks()) {
+            if ("conflict".equals(c.reviewStatus())) continue;
+            if (charLen(c) < MIN_CHUNK_CHARS) continue;
             byId.put(c.id(), c);
             String blockKey = blockKey(c, idCounter++);
             blocks.computeIfAbsent(blockKey, k -> new ArrayList<>()).add(c);
             Map<String, Integer> tc = new HashMap<>();
-            for (String t : tokenize(c.content() + " " + String.join(" ", c.commands()) + " " + String.join(" ", c.entities())))
+            for (String t : tokenize(c.content() + " " + String.join(" ", c.commands() == null ? List.of() : c.commands())
+                    + " " + String.join(" ", c.entities() == null ? List.of() : c.entities())))
                 tc.merge(t, 1, Integer::sum);
             int len = Math.max(1, tc.values().stream().mapToInt(Integer::intValue).sum());
             index.add(new Indexed(c, tc, len, blockKey));
@@ -95,16 +96,35 @@ public class SimulationRetriever {
         this.avgLen = index.isEmpty() ? 1 : (double) totalLen / index.size();
     }
 
+    private static int charLen(Chunk c) {
+        if (c.charLen() != null) return c.charLen();
+        return c.content() == null ? 0 : c.content().length();
+    }
+
+    /** 父块键：v2 直接用 parentId；v1 仍按 source 里的“正文块 N”回退。 */
     private String blockKey(Chunk c, int seq) {
+        if (c.parentId() != null && !c.parentId().isBlank()) return c.parentId();
+        if (c.blockId() != null) return c.levelId() + ":b" + c.blockId();
         Matcher m = c.source() == null ? null : BLOCK.matcher(c.source());
         if (m != null && m.find()) return c.levelId() + ":b" + m.group(1);
         return c.levelId() + ":s" + seq + ":" + c.id();
     }
 
+    /** 命令缩写归一化：g0/0/0 → GigabitEthernet0/0/0，sys → system-view。 */
+    static String normalizeAliases(String value) {
+        if (value == null) return "";
+        String text = IFACE_ABBREV.matcher(value).replaceAll("GigabitEthernet");
+        text = ETH_ABBREV.matcher(text).replaceAll("Ethernet");
+        for (var entry : CMD_ALIASES.entrySet()) {
+            text = text.replaceAll("(?i)\\b" + entry.getKey() + "\\b", entry.getValue());
+        }
+        return text;
+    }
+
     private static List<String> tokenize(String value) {
         var out = new ArrayList<String>();
         if (value == null) return out;
-        Matcher m = TOKEN.matcher(value.toLowerCase(Locale.ROOT));
+        Matcher m = TOKEN.matcher(normalizeAliases(value).toLowerCase(Locale.ROOT));
         while (m.find()) out.add(m.group());
         return out;
     }
@@ -131,29 +151,38 @@ public class SimulationRetriever {
             return List.of();
         }
 
-        // Stage A：共享硬过滤。关卡永远不能跨域；冲突资料也不能作为回退证据。
+        // Stage A：共享硬过滤。关卡永远不能跨域。
         List<Indexed> cands = scope(index, levelId, focusDevice);
         long tScope = System.nanoTime();
 
-        // Stage B：四路独立排名，之后统一 RRF。向量路失败/为空时只禁用该路。
-        var exact = rank(cands, d -> cmdScore(q, commandsFor(d.chunk())));
+        // Stage B：BM25 为主路；提问类或 BM25 零命中时才叠加向量路。
         var lexical = rank(cands, d -> bm25(d, queryTerms));
-        var entity = rank(cands, d -> overlap(entitiesOf(q), entitiesOf(d.chunk().content() + " " + String.join(" ", d.chunk().entities()))));
-        var allowedIds = cands.stream().map(d -> d.chunk().id()).collect(java.util.stream.Collectors.toSet());
-        // 向量路可整体关闭或不可用：降级只丢该路，精确/BM25/实体三路照常工作，不阻断命令。
-        List<LocalVectorStore.Hit> vectorHits = vectorEnabled && catalog.vectorStore().available()
-                ? catalog.vectorStore().search(q, allowedIds, cands.size()) : List.of();
+        boolean question = QUESTION.matcher(command).find();
+        List<LocalVectorStore.Hit> vectorHits = List.of();
+        if (vectorEnabled && (question || lexical.isEmpty())) {
+            var allowedIds = cands.stream().map(d -> d.chunk().id()).collect(java.util.stream.Collectors.toSet());
+            vectorHits = vectorHits(q, allowedIds);
+        }
         var fused = new HashMap<String, Double>();
-        addRrf(fused, exact); addRrf(fused, lexical); addRrf(fused, entity);
-        for (int i = 0; i < vectorHits.size(); i++) fused.merge(vectorHits.get(i).id(), 1.0 / (RRF_K + i + 1), Double::sum);
+        addRrf(fused, lexical, 1.0);
+        // 命令类查询默认不向量化：一次 embedding 往返约 170ms，收益低于延迟成本。
+        String route = question ? "BM25+向量(提问)" : (lexical.isEmpty() ? "BM25空→向量" : "仅BM25(命令)");
+        for (int i = 0; i < vectorHits.size(); i++)
+            fused.merge(vectorHits.get(i).id(), VECTOR_WEIGHT / (RRF_K + i + 1), Double::sum);
         record Scored(Chunk chunk, double score) {}
-        var scored = fused.entrySet().stream().map(e -> new Scored(byId.get(e.getKey()), e.getValue()))
-                .filter(e -> e.chunk() != null).sorted(Comparator.comparingDouble(Scored::score).reversed()
-                        .thenComparing(e -> e.chunk().id())).toList();
+        var scoredList = new ArrayList<Scored>();
+        for (var entry : fused.entrySet()) {
+            Chunk chunk = byId.get(entry.getKey());
+            if (chunk != null) scoredList.add(new Scored(chunk, entry.getValue()));
+        }
+        scoredList.sort((a, b) -> {
+            int byScore = Double.compare(b.score(), a.score());
+            return byScore != 0 ? byScore : a.chunk().id().compareTo(b.chunk().id());
+        });
+        var scored = List.copyOf(scoredList);
         long tScore = System.nanoTime();
-        long tRank = System.nanoTime();
 
-        // Stage D：按块去重，top-k 与字符预算，仅对胜者做 small-to-big 扩块
+        // Stage D：按父块去重，top-k 与字符预算，仅对胜者做 small-to-big 扩块
         var used = new HashSet<String>();
         var out = new ArrayList<Evidence>();
         int budget = charBudget;
@@ -161,23 +190,35 @@ public class SimulationRetriever {
             if (out.size() >= topK) break;
             String bk = blockKeyOf(s.chunk());
             if (!used.add(bk)) continue;
-            String expanded = expandBlock(bk, s.chunk(), budget);
+            String expanded = expandBlock(bk, s.chunk(), budget, q);
             if (expanded.isBlank()) continue;
             // 逐条打印最终入选证据的 chunk 明细，便于在 IDE 终端回看召回质量。
             var c = s.chunk();
             perf.info("[RAG证据] #{} chunkId={} RRF分={} 类型={} 审核={} 设备={} 来源={} 扩块后={}字 正文预览=\"{}\"",
                 out.size() + 1, c.id(), String.format("%.4f", s.score()), c.type(), c.reviewStatus(),
-                c.deviceId().isEmpty() ? "(关卡级)" : c.deviceId(), c.source(), expanded.length(), preview(c.content()));
+                c.deviceId() == null || c.deviceId().isEmpty() ? "(关卡级)" : c.deviceId(), c.source(), expanded.length(), preview(c.content()));
             budget -= expanded.length();
             if (budget <= 0 && out.size() >= 1) { out.add(toEvidence(s.chunk(), expanded, s.score())); break; }
             out.add(toEvidence(s.chunk(), expanded, s.score()));
         }
         long tEnd = System.nanoTime();
         perf.info("[RAG结束] 证据={} 总耗时={}ms", out.size(), ms(tEnd - t0));
-        perf.info("[耗时] RAG检索 level={} view={} cmd=\"{}\" 作用域过滤={}ms(候选{}) 四路召回/RRF={}ms 排序={}ms(融合{}) 扩块={}ms(命中{}) 总耗时={}ms",
-            levelId, view, abbrev(q), (tScope - t0) / 1_000_000, cands.size(), (tScore - tScope) / 1_000_000,
-            (tRank - tScore) / 1_000_000, scored.size(), (tEnd - tRank) / 1_000_000, out.size(), (tEnd - t0) / 1_000_000);
+        perf.info("[耗时] RAG检索 level={} view={} cmd=\"{}\" 路由={} 作用域过滤={}ms(候选{}) 二路召回/RRF={}ms(BM25 {}条/向量 {}条) 融合={}条 扩块与预算={}ms(命中{}) 总耗时={}ms",
+            levelId, view, abbrev(q), route, (tScope - t0) / 1_000_000, cands.size(), (tScore - tScope) / 1_000_000,
+            lexical.size(), vectorHits.size(), scored.size(), (tEnd - tScore) / 1_000_000, out.size(), (tEnd - t0) / 1_000_000);
         return out;
+    }
+
+    /** 向量路：v1 本地哈希直接算；v2 调用远程 embedding 后查库，失败静默降级。 */
+    private List<LocalVectorStore.Hit> vectorHits(String query, Set<String> allowedIds) {
+        LocalVectorStore store = catalog.vectorStore();
+        if (!store.available() || allowedIds.isEmpty()) return List.of();
+        if (store.localHash()) return store.search(query, allowedIds, allowedIds.size());
+        if (embeddingClient == null || !embeddingClient.configured()) return List.of();
+        return embeddingClient.embed(query)
+            .filter(vector -> vector.length == store.dimension())
+            .map(vector -> store.search(vector, allowedIds, allowedIds.size(), 0.0))
+            .orElse(List.of());
     }
 
     private static long ms(long nanos) { return nanos / 1_000_000; }
@@ -195,8 +236,8 @@ public class SimulationRetriever {
         for (var d : src) {
             Chunk c = d.chunk();
             if (!c.levelId().equals(levelId)) continue;
-            if (!c.deviceId().isEmpty() && focusDevice != null && !focusDevice.isEmpty() && !c.deviceId().equalsIgnoreCase(focusDevice)) continue;
-            if ("conflict".equals(c.reviewStatus())) continue;
+            if (c.deviceId() != null && !c.deviceId().isEmpty() && focusDevice != null && !focusDevice.isEmpty()
+                    && !c.deviceId().equalsIgnoreCase(focusDevice)) continue;
             res.add(d);
         }
         return res;
@@ -204,11 +245,19 @@ public class SimulationRetriever {
 
     private interface ScoreFunction { double score(Indexed indexed); }
     private List<Indexed> rank(List<Indexed> candidates, ScoreFunction scorer) {
-        return candidates.stream().filter(d -> scorer.score(d) > 0)
-                .sorted(Comparator.comparingDouble(scorer::score).reversed().thenComparing(d -> d.chunk().id())).toList();
+        var ranked = new ArrayList<Indexed>();
+        for (Indexed candidate : candidates) {
+            if (scorer.score(candidate) > 0) ranked.add(candidate);
+        }
+        ranked.sort((a, b) -> {
+            int byScore = Double.compare(scorer.score(b), scorer.score(a));
+            return byScore != 0 ? byScore : a.chunk().id().compareTo(b.chunk().id());
+        });
+        return ranked;
     }
-    private void addRrf(Map<String, Double> fused, List<Indexed> ranked) {
-        for (int i = 0; i < ranked.size(); i++) fused.merge(ranked.get(i).chunk().id(), 1.0 / (RRF_K + i + 1), Double::sum);
+    private void addRrf(Map<String, Double> fused, List<Indexed> ranked, double weight) {
+        for (int i = 0; i < ranked.size(); i++)
+            fused.merge(ranked.get(i).chunk().id(), weight / (RRF_K + i + 1), Double::sum);
     }
 
     private double bm25(Indexed d, Set<String> queryTerms) {
@@ -223,92 +272,49 @@ public class SimulationRetriever {
         return score;
     }
 
-    private Set<String> commandsFor(Chunk c) {
-        var set = new HashSet<>(c.commands());
-        set.addAll(commandsByChunk.getOrDefault(c.id(), Set.of()));
-        return set;
-    }
-
-    /** 命令匹配：精确 1.0 / 唯一缩写或前缀 0.6 / 命令头相同参数不同 0.3。 */
-    private double cmdScore(String query, Set<String> commands) {
-        String ql = query.toLowerCase().trim();
-        String[] qt = ql.split("\\s+");
-        double best = 0;
-        for (String c : commands) {
-            if (c == null) continue;
-            String cl = c.toLowerCase().trim();
-            if (cl.equals(ql)) { best = Math.max(best, 1.0); continue; }
-            String[] ct = cl.split("\\s+");
-            if (ct.length == 0 || qt.length == 0) continue;
-            if (cl.startsWith(ql) || abbrevMatches(qt, ct)) best = Math.max(best, 0.6);
-            else if (ct[0].equals(qt[0])) best = Math.max(best, 0.3);
-        }
-        return best;
-    }
-
-    /** VRP 唯一缩写：查询每个词都是命令对应词的前缀，且词数一致或为命令前缀序列。 */
-    private boolean abbrevMatches(String[] qt, String[] ct) {
-        if (qt.length > ct.length) return false;
-        for (int i = 0; i < qt.length; i++) if (!ct[i].startsWith(qt[i])) return false;
-        return true;
-    }
-
-    private double typeIntent(String type, String q, boolean hasCmdHit) {
-        boolean why = WHY.matcher(q).find();
-        if (why) return "concept".equals(type) ? 1.0 : 0.0;
-        if (hasCmdHit) return ("configuration".equals(type) || "output_sample".equals(type)) ? 1.0 : 0.0;
-        return 0.0;
-    }
-
-    private double scopePrior(String chunkDevice, String focusDevice, Set<String> views, String view) {
-        double base = chunkDevice.isEmpty() ? 0.5 : (focusDevice != null && !focusDevice.isEmpty() && chunkDevice.equalsIgnoreCase(focusDevice)) ? 1.0 : 0.3;
-        if (view != null && views.contains(view)) base = Math.min(1.0, base + 0.2);
-        return base;
-    }
-
-    private double reviewPrior(String status) {
-        return switch (status == null ? "" : status) {
-            case "verified" -> 1.0;
-            case "unreviewed" -> 0.6;
-            case "conflict" -> 0.0;
-            default -> 0.4;
-        };
-    }
-
-    private Set<String> entitiesOf(String text) {
-        var s = new HashSet<String>();
-        if (text == null) return s;
-        Matcher m = IP.matcher(text); while (m.find()) s.add("ip:" + m.group());
-        Matcher i = IFACE.matcher(text); while (i.find()) s.add("if:" + i.group().replaceAll("\\s+", "").toLowerCase(Locale.ROOT));
-        Matcher v = VLAN.matcher(text); while (v.find()) s.add("vlan:" + Integer.parseInt(v.group(1)));
-        return s;
-    }
-
-    private double overlap(Set<String> a, Set<String> b) {
-        if (a.isEmpty()) return 0;
-        int hit = 0; for (String t : a) if (b.contains(t)) hit++;
-        return (double) hit / a.size();
-    }
-
     private String blockKeyOf(Chunk c) {
-        Matcher m = c.source() == null ? null : BLOCK.matcher(c.source());
-        if (m != null && m.find()) return c.levelId() + ":b" + m.group(1);
-        return c.levelId() + ":s:" + c.id();
+        return blockKey(c, 0);
     }
 
-    /** small-to-big：把命中块所在"正文块"的相邻 chunk 合并成连贯上下文，超预算截断并标注。 */
-    private String expandBlock(String blockKey, Chunk hit, int budget) {
+    /** small-to-big：从命中块开始按父块顺序补齐上下文，超预算截断并标注。 */
+    private String expandBlock(String blockKey, Chunk hit, int budget, String query) {
         List<Chunk> group = blocks.getOrDefault(blockKey, List.of(hit));
+        int start = group.indexOf(hit);
+        var ordered = new ArrayList<Chunk>();
+        if (start >= 0) {
+            // 命中块必须排在首位，避免大父块按原文顺序拼接时把命中内容挤出预算。
+            ordered.addAll(group.subList(start, group.size()));
+            ordered.addAll(group.subList(0, start));
+        } else {
+            ordered.add(hit);
+        }
         var sb = new StringBuilder();
-        for (Chunk c : group) {
+        for (Chunk c : ordered) {
             if (sb.length() > 0) sb.append('\n');
             sb.append(c.content());
             if (sb.length() >= Math.min(BLOCK_CAP, budget)) break;
         }
         String text = sb.toString();
         int cap = Math.min(BLOCK_CAP, Math.max(120, budget));
-        if (text.length() > cap) text = text.substring(0, cap) + " …";
+        if (text.length() > cap) return windowAround(text, cap, query);
         return text.trim();
+    }
+
+    /** 截断时优先保住查询命中的片段，避免 300 字窗口把关键命令切掉。 */
+    private static String windowAround(String text, int cap, String query) {
+        int anchor = query == null || query.isBlank() ? -1 : text.indexOf(query.trim());
+        if (anchor < 0 && query != null) {
+            for (String token : query.trim().split("\\s+")) {
+                if (token.length() < 4) continue;
+                int found = text.indexOf(token);
+                if (found >= 0) { anchor = found; break; }
+            }
+        }
+        if (anchor < 0) return text.substring(0, cap) + " …";
+        int queryLen = query == null ? 0 : query.trim().length();
+        if (anchor + queryLen <= cap) return text.substring(0, cap) + " …";
+        int from = Math.max(0, Math.min(anchor - 40, text.length() - cap + 2));
+        return "… " + text.substring(from, Math.min(text.length(), from + cap - 2));
     }
 
     private Evidence toEvidence(Chunk rep, String expanded, double score) {

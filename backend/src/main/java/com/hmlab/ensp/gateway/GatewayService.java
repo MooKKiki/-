@@ -6,11 +6,13 @@ import com.hmlab.ensp.simulation.CommandOrderValidator;
 import com.hmlab.ensp.simulation.SimulationException;
 import com.hmlab.ensp.simulation.SimulationRetriever;
 import com.hmlab.ensp.simulation.SimulationRetriever.Evidence;
+import com.hmlab.ensp.workbench.KnowledgeCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * gateway 核心服务：把机房场景与终端命令翻译成多轮对话交给大模型，解析回显/提示符/判定。
@@ -28,12 +30,16 @@ public class GatewayService {
     private final CommandOrderValidator orderValidator;
     private final boolean orderValidation;
     private final SessionContextLogger contextLogger;
+    private final KnowledgeCatalog catalog;
+    /** levelId → (stepId → step)：把已确立的步骤 ID 渲染成模型能读懂的教材命令文本。 */
+    private final Map<String, Map<String, KnowledgeCatalog.Step>> stepsByLevel = new ConcurrentHashMap<>();
 
-    public GatewayService(SessionStore store, GatewayModel model, SimulationRetriever retriever, ObjectMapper mapper,
-                          CommandOrderValidator orderValidator,
+    public GatewayService(SessionStore store, GatewayModel model, SimulationRetriever retriever, KnowledgeCatalog catalog,
+                          ObjectMapper mapper, CommandOrderValidator orderValidator,
                           @Value("${gateway.order-validation:true}") boolean orderValidation,
                           SessionContextLogger contextLogger) {
         this.store = store; this.model = model; this.retriever = retriever; this.mapper = mapper;
+        this.catalog = catalog;
         this.orderValidator = orderValidator; this.orderValidation = orderValidation;
         this.contextLogger = contextLogger;
     }
@@ -52,10 +58,7 @@ public class GatewayService {
         ack = clean(ack);
         contextLogger.logContext(session.id.toString(), "scene", null, null, null,
             List.of(new ChatMessage("user", sceneTurn)));
-        synchronized (session.history) {
-            session.history.add(new ChatMessage("user", sceneTurn));
-            session.history.add(new ChatMessage("assistant", ack));
-        }
+        // 快照式：场景不再作为长期锚点入 history，拓扑由每轮 snapshotTurn 承载。
         perf.info("[命令耗时] 场景初始化 level=\"{}\" 设备={}台 模型={}ms 总={}ms",
             request.levelId() == null ? "" : request.levelId(), request.devices().size(), ms(tModel - t0), ms(tModel - t0));
         return new SessionAck(session.id.toString(), ack);
@@ -89,14 +92,16 @@ public class GatewayService {
                 session.scene.levelId() == null ? "" : session.scene.levelId(), "", (String) null, request.command());
             long tRag = System.nanoTime();
             String userTurn = commandTurn(request, evidence);
-            List<ChatMessage> messages;
-            synchronized (session.history) { messages = new ArrayList<>(session.history); }
+            // 快照式上下文：拓扑/状态快照 + 短期窗口（最近 K 轮）+ 本轮命令，不随会话长度增长。
+            List<ChatMessage> messages = new ArrayList<>();
+            messages.add(new ChatMessage("user", snapshotTurn(session)));
+            synchronized (session.history) { messages.addAll(session.history); }
             messages.add(new ChatMessage("user", userTurn));
 
             String reply = clean(model.reply(GatewayPrompt.SYSTEM, messages));
             long tModel = System.nanoTime();
             Parsed parsed = parse(reply, session, request.deviceId());
-            // 每轮追加：记录本轮实际送入模型的完整上下文（历史 + 本轮 user）。
+            // 每轮追加：记录本轮实际送入模型的完整上下文（快照 + 窗口 + 本轮 user）。
             contextLogger.logContext(sessionId.toString(), "turn", request.deviceId(),
                 request.command().trim(), parsed.judgement().verdict(), messages);
 
@@ -104,13 +109,14 @@ public class GatewayService {
                 session.history.add(new ChatMessage("user", userTurn));
                 session.history.add(new ChatMessage("assistant", reply));
             }
-            SessionStore.compress(session);
+            SessionStore.trimRecent(session);
             session.lastPrompt.put(request.deviceId(), parsed.prompt());
             // 模型执行成功（非 ERROR）且命令在注册表内就绪：原子提交已完成动作与 revision。
             if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(parsed.judgement().verdict()))
                 session.putOrderState(request.deviceId(),
                     new SessionStore.OrderState(gate.completedActions(), gate.revision()));
-            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 历史={}条 总={}ms verdict={}",
+            store.save(session);   // 本轮历史/提示符/顺序状态变更后落一份快照，重启可恢复
+            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条 总={}ms verdict={}",
                 request.deviceId(), clip(request.command()), evidence.size(), ms(tRag - t0), ms(tModel - tRag),
                 messages.size(), ms(System.nanoTime() - t0), parsed.judgement().verdict());
             // 把本次注入给模型的 chunk 明细随响应返回，前端/机房可直接查看召回内容与 RRF 分。
@@ -118,6 +124,80 @@ public class GatewayService {
                 .map(e -> new RagChunk(e.id(), e.score(), e.type(), e.reviewStatus(), e.source(), e.content()))
                 .toList();
             return new CommandResponse(parsed.output(), parsed.prompt(), parsed.judgement(), chunks);
+        } finally { session.lock.unlock(); }
+    }
+
+    /** 流式回调聚合点：仅由 gateway.html 调试前端的 SSE 端使用；机房生产仍走非流式 submit。 */
+    public interface StreamSink {
+        /** RAG 证据与耗时（模型开始前即推，前端可边等边看召回）。 */
+        void evidence(List<RagChunk> chunks, long ragMs);
+        /** 模型原始增量（含尾部提示符行与 [JUDGEMENT] 行，由前端渲染时剥离）。 */
+        void token(String delta);
+        /** 结束：返回与非流式 submit 一致的干净响应 + 调试附加（耗时/上下文条数/原始输出）。 */
+        void done(CommandResponse response, long modelMs, int contextCount, String raw);
+    }
+
+    /** 流式提交：与 submit 同一条链路（门禁/RAG/快照/窗口/写回），但把模型输出逐段推给 sink。 */
+    public CommandResponse submitStream(UUID sessionId, CommandRequest request, StreamSink sink) {
+        long t0 = System.nanoTime();
+        if (request == null || request.deviceId() == null || request.deviceId().isBlank()
+            || request.command() == null || request.command().isBlank() || request.command().length() > 2000
+            || request.command().chars().anyMatch(c -> c < 32 || c == 127 || c == 0x2028 || c == 0x2029))
+            throw new SimulationException("INVALID_COMMAND", "请提供有效的设备与单行命令。", 400);
+        var session = session(sessionId);
+        if (!session.lock.tryLock()) throw new SimulationException("BUSY", "当前会话仍在处理上一条命令。", 409);
+        try {
+            if (!session.scene.devices().isEmpty() && device(session.scene, request.deviceId()).isEmpty())
+                throw new SimulationException("UNKNOWN_DEVICE", "该设备不在当前场景中。", 400);
+            CommandOrderValidator.Result gate = orderGate(session, request);
+            if (orderValidation && "ORDER_ERROR".equals(gate.code())) {
+                var prompt = fallbackPrompt(session, request.deviceId());
+                String reason = gate.message() + "缺少前置：" + String.join("、", gate.prerequisiteIds())
+                    + "；当前可先执行：" + String.join("、", gate.nextAllowedActions()) + "。";
+                String out = "% 命令被拒绝（教材步骤顺序校验）。\n" + reason;
+                var resp = new CommandResponse(out, prompt, new Judgement("ORDER_ERROR", reason), List.of());
+                sink.evidence(List.of(), 0);
+                sink.token(out);
+                sink.done(resp, 0, 0, out);
+                perf.info("[命令耗时] device={} cmd=\"{}\" 确定性门禁拦截（未调模型） 总={}ms",
+                    request.deviceId(), clip(request.command()), ms(System.nanoTime() - t0));
+                return resp;
+            }
+            List<Evidence> evidence = retriever.retrieve(
+                session.scene.levelId() == null ? "" : session.scene.levelId(), "", (String) null, request.command());
+            long tRag = System.nanoTime();
+            List<RagChunk> chunks = evidence.stream()
+                .map(e -> new RagChunk(e.id(), e.score(), e.type(), e.reviewStatus(), e.source(), e.content()))
+                .toList();
+            String userTurn = commandTurn(request, evidence);
+            List<ChatMessage> messages = new ArrayList<>();
+            messages.add(new ChatMessage("user", snapshotTurn(session)));
+            synchronized (session.history) { messages.addAll(session.history); }
+            messages.add(new ChatMessage("user", userTurn));
+            sink.evidence(chunks, ms(tRag - t0));   // 模型开始生成就先把证据/耗时推给调试面板
+
+            var raw = new StringBuilder();
+            model.replyStream(GatewayPrompt.SYSTEM, messages, delta -> { raw.append(delta); sink.token(delta); });
+            long tModel = System.nanoTime();
+            String reply = clean(raw.toString());
+            Parsed parsed = parse(reply, session, request.deviceId());
+            contextLogger.logContext(sessionId.toString(), "turn", request.deviceId(),
+                request.command().trim(), parsed.judgement().verdict(), messages);
+            synchronized (session.history) {
+                session.history.add(new ChatMessage("user", userTurn));
+                session.history.add(new ChatMessage("assistant", reply));
+            }
+            SessionStore.trimRecent(session);
+            session.lastPrompt.put(request.deviceId(), parsed.prompt());
+            if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(parsed.judgement().verdict()))
+                session.putOrderState(request.deviceId(), new SessionStore.OrderState(gate.completedActions(), gate.revision()));
+            store.save(session);   // 与 submit 一致：变更后落快照
+            var resp = new CommandResponse(parsed.output(), parsed.prompt(), parsed.judgement(), chunks);
+            sink.done(resp, ms(tModel - tRag), messages.size(), reply);
+            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条 总={}ms verdict={}",
+                request.deviceId(), clip(request.command()), evidence.size(), ms(tRag - t0), ms(tModel - tRag),
+                messages.size(), ms(System.nanoTime() - t0), parsed.judgement().verdict());
+            return resp;
         } finally { session.lock.unlock(); }
     }
 
@@ -144,6 +224,20 @@ public class GatewayService {
     }
 
     public boolean delete(UUID sessionId) { return store.delete(sessionId); }
+
+    /** 运行期更新会话场景（设备增删/接线变更）：校验后写回，下一次命令的快照即反映新拓扑。 */
+    public void updateScene(UUID sessionId, SceneRequest raw) {
+        SceneRequest request = normalize(raw);
+        validateScene(request);
+        var session = session(sessionId);
+        String canonical = canonicalScene(request);
+        session.updateScene(request, canonical);
+        store.save(session);   // 场景变更后落快照
+        contextLogger.logContext(sessionId.toString(), "scene-update", null, null, null,
+            List.of(new ChatMessage("user", canonical)));
+        perf.info("[命令耗时] 场景更新 level=\"{}\" 设备={}台",
+            request.levelId() == null ? "" : request.levelId(), request.devices().size());
+    }
 
     private SessionStore.LabSession session(UUID id) {
         var s = id == null ? null : store.get(id);
@@ -203,6 +297,89 @@ public class GatewayService {
     }
 
     private static String inline(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim(); }
+
+    /**
+     * 渲染当前拓扑/状态快照：设备清单（id|类型|提示符/已执行命令|初始IP/接口）+ 物理接线，随每轮命令送模型。
+     * 已执行动作一律渲染成命令原文——步骤 ID 对模型不可读，会导致模型误判“前置未完成”。
+     */
+    private String snapshotTurn(SessionStore.LabSession session) {
+        var scene = session.scene;
+        var sb = new StringBuilder("【当前拓扑快照】\n");
+        if (scene.scene() != null && !scene.scene().isBlank()) sb.append("实验：").append(scene.scene()).append('\n');
+        if (scene.devices().isEmpty()) {
+            sb.append("（自由描述模式，无结构化设备清单；拓扑以场景交代为准）\n");
+            appendDeviceStates(session, sb);
+            return sb.toString().stripTrailing();
+        }
+        sb.append("设备清单：\n");
+        for (var d : scene.devices()) {
+            sb.append(d.id()).append(" | ").append(d.type() == null ? "-" : d.type());
+            sb.append(" | 提示符 ").append(promptOf(session, d.id()));
+            var done = executedCommands(session, d.id());
+            if (!done.isEmpty()) sb.append(" | 已执行：").append(String.join("; ", done));
+            if (d.ip() != null && !d.ip().isBlank())
+                sb.append(" | 初始IP ").append(d.ip()).append(d.mask() == null || d.mask().isBlank() ? "" : "/" + d.mask());
+            if (d.interfaces() != null && !d.interfaces().isEmpty())
+                sb.append(" | 接口 ").append(String.join(",", d.interfaces()));
+            sb.append('\n');
+        }
+        if (scene.links() != null && !scene.links().isEmpty()) {
+            sb.append("物理接线：\n");
+            for (var l : scene.links())
+                sb.append(l.aDevice()).append('.').append(l.aInterface()).append(" ↔ ")
+                  .append(l.bDevice()).append('.').append(l.bInterface()).append('\n');
+        }
+        return sb.toString().stripTrailing();
+    }
+
+    /** 自由描述模式：场景没有结构化设备清单，改为按设备列出提示符与已执行命令，补上模型缺失的状态。 */
+    private void appendDeviceStates(SessionStore.LabSession session, StringBuilder sb) {
+        var deviceKeys = new TreeMap<String, String>();   // 小写设备名 → 原始写法
+        for (String k : session.lastPrompt.keySet()) if (k != null) deviceKeys.putIfAbsent(safeLower(k), k);
+        for (String k : session.order.keySet()) deviceKeys.putIfAbsent(safeLower(k), k);
+        if (deviceKeys.isEmpty()) return;
+        sb.append("设备状态：\n");
+        for (var e : deviceKeys.entrySet()) {
+            String deviceId = e.getValue();
+            var done = executedCommands(session, deviceId);
+            sb.append(deviceId).append("：提示符 ").append(promptOf(session, deviceId));
+            if (!done.isEmpty()) sb.append("；已执行：").append(String.join("; ", done));
+            sb.append('\n');
+        }
+    }
+
+    /** 该设备已确立的步骤 → 教材命令原文，按教材顺序排列；未绑定关卡或步骤无法解析时返回空。 */
+    private List<String> executedCommands(SessionStore.LabSession session, String deviceId) {
+        var steps = stepsFor(session.scene.levelId());
+        if (steps.isEmpty()) return List.of();
+        String target = safeLower(deviceId);
+        return session.orderState(deviceId).completedActions().stream()
+            .map(steps::get).filter(Objects::nonNull)
+            .filter(s -> safeLower(s.deviceId()).equals(target))
+            .sorted(Comparator.comparingInt(KnowledgeCatalog.Step::order))
+            .map(KnowledgeCatalog.Step::command)
+            .toList();
+    }
+
+    private Map<String, KnowledgeCatalog.Step> stepsFor(String levelId) {
+        if (levelId == null || levelId.isBlank()) return Map.of();
+        return stepsByLevel.computeIfAbsent(levelId, id -> {
+            var steps = new HashMap<String, KnowledgeCatalog.Step>();
+            for (var step : catalog.steps()) if (id.equals(step.levelId())) steps.putIfAbsent(step.id(), step);
+            return Map.copyOf(steps);
+        });
+    }
+
+    /** 取设备提示符：先精确匹配，再忽略大小写匹配，最后按设备类型给默认提示符。 */
+    private String promptOf(SessionStore.LabSession session, String deviceId) {
+        String prompt = session.lastPrompt.get(deviceId);
+        if (prompt == null || prompt.isBlank())
+            prompt = session.lastPrompt.entrySet().stream()
+                .filter(e -> safeLower(e.getKey()).equals(safeLower(deviceId)))
+                .map(Map.Entry::getValue).filter(v -> v != null && !v.isBlank())
+                .findFirst().orElse(null);
+        return prompt == null || prompt.isBlank() ? fallbackPrompt(session, deviceId) : prompt;
+    }
 
     // —— 模型回复解析：回显正文 / 提示符 / 判定 ——
 

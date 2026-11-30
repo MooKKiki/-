@@ -65,7 +65,7 @@ class SimulationRetrieverTest {
         }
     }
 
-    /** 向量路整体关闭时只丢该路：精确/BM25/实体三路仍能召回，不阻断命令；top-k 随配置生效。 */
+    /** 向量路整体关闭时只丢该路：BM25 仍能召回，不阻断命令；top-k 随配置生效。 */
     @Test void vectorDisabledFallsBackToLexicalRecall() {
         var noVector = new SimulationRetriever(catalog, false, 4, 1500);
         var ev = noVector.retrieve("p03-l01", "R1", initial(), "ip address 10.1.12.1 255.255.255.0");
@@ -73,5 +73,18 @@ class SimulationRetrieverTest {
         assertThat(ev.getFirst().id()).startsWith("p03-l01");
         var narrow = new SimulationRetriever(catalog, true, 1, 300);
         assertThat(narrow.retrieve("p03-l01", "R1", initial(), "ip route-static 0.0.0.0 0.0.0.0 10.1.12.2")).hasSize(1);
+    }
+
+    /** v2 语义切分 + 命令缩写归一化：不依赖 embedding 也能用 BM25 召回真实命令块。 */
+    @Test void semanticV2ReleaseRecallsCommandsWithAliasNormalization() {
+        var v2 = new KnowledgeCatalog(new ObjectMapper(), "v2");
+        var retrieverV2 = new SimulationRetriever(v2);
+        var exact = retrieverV2.retrieve("p03-l01", "R1", initial(), "ip address 10.1.12.1 255.255.255.0");
+        assertThat(exact).isNotEmpty();
+        assertThat(exact.getFirst().content()).contains("ip address 10.1.12.1");
+        var alias = retrieverV2.retrieve("p03-l03", "R1", initial(), "disp ip routing-table");
+        assertThat(alias).isNotEmpty();
+        assertThat(alias.getFirst().content()).contains("display ip routing-table");
+        assertThat(alias).allMatch(e -> !"conflict".equals(e.reviewStatus()));
     }
 }

@@ -3,17 +3,24 @@ package com.hmlab.ensp.gateway;
 import com.hmlab.ensp.gateway.GatewayTypes.*;
 import com.hmlab.ensp.simulation.SimulationException;
 import com.hmlab.ensp.workbench.KnowledgeCatalog;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 大模型中间层对外接口，供虚拟设备机房调用：
  * GET    /api/gateway/levels                        可选关卡列表（前端下拉栏/机房选关）
  * POST   /api/gateway/sessions                      初始化场景（设备清单+接线）
- * POST   /api/gateway/sessions/{id}/commands        提交某台设备的一行命令
+ * POST   /api/gateway/sessions/{id}/scene           运行期更新场景（设备增删/接线变更）
+ * POST   /api/gateway/sessions/{id}/commands        提交某台设备的一行命令（机房生产，非流式）
+ * POST   /api/gateway/sessions/{id}/commands/stream 同上但以 SSE 流式推送（仅供 gateway.html 调试）
  * DELETE /api/gateway/sessions/{id}                 机房换场景/退出时清理
  * 该前缀不在登录拦截范围内（AuthWebConfiguration 仅拦截 /api/lab/**），MVP 免登录。
  */
@@ -22,6 +29,10 @@ import java.util.UUID;
 public class GatewayController {
     private final GatewayService service;
     private final KnowledgeCatalog catalog;
+    /** 流式调试端专用线程池：模型生成期间不占用 servlet 请求线程；daemon 不阻止 JVM 退出。 */
+    private final ExecutorService streamPool = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "gateway-sse"); t.setDaemon(true); return t;
+    });
     public GatewayController(GatewayService service, KnowledgeCatalog catalog) {
         this.service = service; this.catalog = catalog;
     }
@@ -37,9 +48,59 @@ public class GatewayController {
     @PostMapping("/sessions")
     public SessionAck createSession(@RequestBody SceneRequest request) { return service.createSession(request); }
 
+    @PostMapping("/sessions/{sessionId}/scene")
+    public ResponseEntity<Map<String, String>> updateScene(@PathVariable UUID sessionId, @RequestBody SceneRequest request) {
+        service.updateScene(sessionId, request);
+        return ResponseEntity.ok(Map.of("status", "updated"));
+    }
+
     @PostMapping("/sessions/{sessionId}/commands")
     public CommandResponse submit(@PathVariable UUID sessionId, @RequestBody CommandRequest request) {
         return service.submit(sessionId, request);
+    }
+
+    /**
+     * 流式提交（SSE）：仅供 gateway.html 联调使用。事件：
+     *   meta  — {evidence:[...], ragMs}  RAG 召回与耗时（模型开始前推）
+     *   token — {t:"..."}              模型原始增量（含尾部提示符/[JUDGEMENT]）
+     *   done  — {output,prompt,judgement,evidence,modelMs,contextCount,raw}  最终解析结果 + 调试附加
+     *   error — {code,message}         异常
+     * 机房生产不调此端，仍用上方非流式 /commands。
+     */
+    @PostMapping(value = "/sessions/{sessionId}/commands/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter submitStream(@PathVariable UUID sessionId, @RequestBody CommandRequest request) {
+        SseEmitter emitter = new SseEmitter(180_000L);
+        streamPool.execute(() -> {
+            try {
+                service.submitStream(sessionId, request, new GatewayService.StreamSink() {
+                    public void evidence(List<RagChunk> chunks, long ragMs) {
+                        send(emitter, "meta", Map.of("evidence", chunks, "ragMs", ragMs));
+                    }
+                    public void token(String delta) {
+                        send(emitter, "token", Map.of("t", delta));
+                    }
+                    public void done(CommandResponse resp, long modelMs, int contextCount, String raw) {
+                        send(emitter, "done", Map.of(
+                            "output", nz(resp.output()), "prompt", nz(resp.prompt()), "judgement", resp.judgement(),
+                            "evidence", resp.evidence(), "modelMs", modelMs, "contextCount", contextCount, "raw", nz(raw)));
+                    }
+                });
+                emitter.complete();
+            } catch (SimulationException ex) {
+                send(emitter, "error", Map.of("code", ex.code(), "message", nz(ex.getMessage())));
+                emitter.complete();
+            } catch (Exception ex) {
+                send(emitter, "error", Map.of("code", "INTERNAL", "message", nz(ex.getMessage())));
+                emitter.complete();
+            }
+        });
+        return emitter;
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+    private static void send(SseEmitter emitter, String event, Object data) {
+        try { emitter.send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON)); }
+        catch (IOException | IllegalStateException ignored) { /* 客户端已断开，忽略 */ }
     }
 
     @DeleteMapping("/sessions/{sessionId}")

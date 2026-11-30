@@ -21,3 +21,5 @@ config/users.yml
 # Python 缓存
 __pycache__/
 *.pyc
+# 构建期 embedding 缓存（可由 build_knowledge.py 重新生成）
+scripts/.embedding-cache.json

@@ -54,8 +54,22 @@ class KnowledgeCatalogTest {
         assertThat(hits.getFirst().score()).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
     }
 
-    @Test void unknownLevelAndDeviceFailFast() {
-        assertThatThrownBy(() -> catalog.level("no-such-level")).isInstanceOf(IllegalArgumentException.class);
+    /** v2 语义切分发布物：1024 维真实向量、父子块字段齐全、标题链前缀可读。 */
+    @Test void loadsSemanticV2ReleaseWithParentChunks() {
+        var v2 = new KnowledgeCatalog(new ObjectMapper(), "v2");
+        assertThat(v2.release()).isEqualTo("v2");
+        assertThat(v2.embedding().provider()).isEqualTo("text-embedding-v4");
+        assertThat(v2.embedding().dimension()).isEqualTo(1024);
+        assertThat(v2.chunks()).hasSizeBetween(180, 280);
+        assertThat(v2.chunks()).allMatch(c -> c.parentId() != null && !c.parentId().isBlank());
+        assertThat(v2.chunks()).allMatch(c -> c.headingPath() != null && !c.headingPath().isEmpty());
+        assertThat(v2.chunks()).allMatch(c -> c.charLen() != null && c.charLen() == c.content().length());
+        assertThat(v2.chunks()).allMatch(c -> !c.content().startsWith("【")
+            || c.headingPath().size() >= 2);
+        assertThat(v2.chunks()).allMatch(c -> c.id().startsWith(c.levelId()));
+    }
+
+    @Test void unknownLevelAndDeviceFailFast() {        assertThatThrownBy(() -> catalog.level("no-such-level")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> catalog.device("p03-l01", "no-such-device")).isInstanceOf(IllegalArgumentException.class);
         assertThat(catalog.level("p03-l01").devices()).isNotEmpty();
     }

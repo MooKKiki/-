@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -28,7 +29,7 @@ class GatewayControllerTest {
         var mapper = new ObjectMapper();
         var catalog = new KnowledgeCatalog(mapper);
         return new GatewayService(new SessionStore(), model,
-            new SimulationRetriever(catalog), mapper, new CommandOrderValidator(catalog), true,
+            new SimulationRetriever(catalog), catalog, mapper, new CommandOrderValidator(catalog), true,
             new SessionContextLogger(mapper, false, ""));
     }
     private MockMvc mvc(GatewayService service) {
@@ -79,6 +80,21 @@ class GatewayControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.prompt").value("<S1>"))
             .andExpect(jsonPath("$.judgement.verdict").value("OK"));
+    }
+
+    @Test void snapshotRendersExecutedCommandsAsText() throws Exception {
+        // 自由描述模式下，快照必须把已确立步骤渲染成命令原文，而不是模型读不懂的 p03-l03-s0015。
+        var histories = new ArrayList<List<ChatMessage>>();
+        var mvc = mvc(service(h -> { histories.add(h); return "[S1]\n[JUDGEMENT] OK"; }));
+        String id = create(mvc, "{\"scene\":\"2 台交换机 S1、S2 做 VLAN 互联。\",\"levelId\":\"p03-l03\",\"devices\":[]}");
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"S1\",\"command\":\"system-view\"}")).andExpect(status().isOk());
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"S1\",\"command\":\"vlan batch 10 20 30\"}")).andExpect(status().isOk());
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"S1\",\"command\":\"int Vlanif 10\"}")).andExpect(status().isOk());
+        String snapshot = histories.get(3).get(0).content();
+        assertThat(snapshot).contains("已执行：system-view; vlan batch 10 20 30").doesNotContain("p03-l03-s0015");
     }
 
     @Test void parsesEchoPromptAndJudgement() throws Exception {
@@ -167,6 +183,7 @@ class GatewayControllerTest {
             }
         };
         var mapper = new ObjectMapper();
+        var catalog = new KnowledgeCatalog(mapper);
         // A：telnet 进入交换机；B：port default vlan 10，硬依赖 A。空 requiredView 避免视图推断干扰。
         var specs = List.of(
             new KnowledgeCatalog.CommandSpec("a-spec", "A", "a-task", "p03-l01", "SW1",
@@ -174,7 +191,8 @@ class GatewayControllerTest {
             new KnowledgeCatalog.CommandSpec("b-spec", "B", "b-task", "p03-l01", "SW1",
                 "port default vlan 10", "", List.of("A"), List.of(), "supported", "verified"));
         var mvc = mvc(new GatewayService(new SessionStore(), model,
-            new SimulationRetriever(new KnowledgeCatalog(mapper)), mapper, new CommandOrderValidator(specs), true,
+            new SimulationRetriever(catalog), catalog, mapper,
+            new CommandOrderValidator(specs), true,
             new SessionContextLogger(mapper, false, "")));
         String id = create(mvc, """
             {"scene":"VLAN 实验","levelId":"p03-l01",
@@ -198,6 +216,66 @@ class GatewayControllerTest {
             .content("{\"deviceId\":\"SW1\",\"command\":\"port default vlan 10\"}"))
             .andExpect(jsonPath("$.judgement.verdict").value("OK"));
         assertThat(calls.get()).isEqualTo(3);   // 场景 + A + B，拒绝那次未消耗
+    }
+
+    /** 快照式：运行期 /scene 新增设备后，后续命令的 UNKNOWN_DEVICE 校验自动反映新拓扑。 */
+    @Test void sceneUpdateAddsDeviceForLaterCommands() throws Exception {
+        var mvc = mvc(service(h -> "ok\n[R1]\n[JUDGEMENT] OK x"));
+        String id = create(mvc);   // 初始场景无 R1
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"R1\",\"command\":\"system-view\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("UNKNOWN_DEVICE"));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/scene").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"scene\":\"VLAN 实验\",\"levelId\":\"\",\"devices\":[{\"id\":\"R1\",\"type\":\"ROUTER\"}]}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("updated"));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"R1\",\"command\":\"system-view\"}"))
+            .andExpect(status().isOk());
+    }
+
+    @Test void sceneUpdateRejectsInvalidSceneAndGoneSession() throws Exception {
+        var mvc = mvc(service(h -> "x"));
+        String id = create(mvc);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/scene").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"scene\":\"  \",\"devices\":[]}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_SCENE"));
+        mvc.perform(post("/api/gateway/sessions/" + UUID.randomUUID() + "/scene").contentType(MediaType.APPLICATION_JSON)
+            .content(SCENE)).andExpect(status().isGone()).andExpect(jsonPath("$.code").value("SESSION_GONE"));
+    }
+
+    /** 流式提交：sink.token 推原始增量（含协议行，由前端剔离），done 返回与 submit 一致的干净结果。 */
+    @Test void submitStreamCarriesRawTokensAndCleanDone() {
+        var svc = service(h -> "Enter system view.\n[SW1]\n[JUDGEMENT] OK 进入系统视图");
+        var scene = new GatewayTypes.SceneRequest("VLAN 实验", "",
+            List.of(new GatewayTypes.DeviceSpec("SW1", "S5700", "SWITCH", List.of(), "", "", "")), List.of());
+        var sid = UUID.fromString(svc.createSession(scene).sessionId());
+        var echo = new StringBuilder();
+        final String[] rawDone = {null};
+        final int[] ctx = {-1};
+        var resp = svc.submitStream(sid, new GatewayTypes.CommandRequest("SW1", "system-view"),
+            new GatewayService.StreamSink() {
+                public void evidence(java.util.List<GatewayTypes.RagChunk> chunks, long ragMs) { }
+                public void token(String d) { echo.append(d); }
+                public void done(GatewayTypes.CommandResponse r, long modelMs, int contextCount, String raw) {
+                    rawDone[0] = raw; ctx[0] = contextCount;
+                }
+            });
+        assertThat(resp.output()).isEqualTo("Enter system view.");      // 干净回显（无提示符/[JUDGEMENT]）
+        assertThat(resp.prompt()).isEqualTo("[SW1]");
+        assertThat(resp.judgement().verdict()).isEqualTo("OK");
+        assertThat(echo.toString()).contains("Enter system view").contains("[JUDGEMENT]");  // 流式为原始文本
+        assertThat(rawDone[0]).contains("[JUDGEMENT]");
+        assertThat(ctx[0]).isGreaterThan(0);                              // 快照+窗口+本轮
+    }
+
+    @Test void streamEndpointStartsAsyncEventStream() throws Exception {
+        var mvc = mvc(service(h -> "ok\n[SW1]\n[JUDGEMENT] OK x"));
+        String id = create(mvc);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands/stream").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"SW1\",\"command\":\"system-view\"}"))
+            .andExpect(request().asyncStarted());
     }
 
     private String create(MockMvc mvc, String sceneJson) throws Exception {

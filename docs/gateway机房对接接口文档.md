@@ -17,11 +17,13 @@
 POST /api/gateway/sessions      机房提交场景快照（levelId + 设备清单 + 接线）→ sessionId
 POST /api/gateway/sessions/{id}/commands   每输入一行命令调用一次 → 回显/提示符/判定
   （循环）
+POST /api/gateway/sessions/{id}/scene      学生中途增删设备/改接线时推送新场景（可选，见 §4.4）
 DELETE /api/gateway/sessions/{id}          实验结束或换场景时清理
 ```
 
-注意：**场景在创建会话时固化**，会话中途不支持修改设备/接线。学生若中途增删设备或改动连线，
-机房需删除旧会话并用新场景重新 `POST /sessions`。
+注意：服务端采用**快照式上下文**，每轮命令都会随附当前拓扑快照供模型判定。学生中途增删设备或
+改动连线时，可选地调用 `POST /sessions/{id}/scene` 推送新场景，下一次 `commands` 即按新拓扑判定；
+不调用则场景保持创建时的快照不变。
 
 ## 2. 通用约定
 
@@ -118,6 +120,18 @@ HTTP 200：
 | 400 | `INVALID_SCENE` | `scene` 描述与 `devices` 均为空；或设备缺 `id`/`type`、id 重复、接线引用不存在的设备 |
 | 400 | `INVALID_REQUEST` | JSON 字段类型不合法 |
 
+### 4.4 运行期更新场景（拓扑变更）
+
+`POST /api/gateway/sessions/{sessionId}/scene`
+
+学生在机房画布上增删设备或改动接线后调用，用新场景**整体替换**该会话的场景快照（请求体与
+`POST /sessions` 完全一致）。下一次 `commands` 的拓扑快照即反映新场景，新增设备可被 `deviceId` 引用。
+
+- 请求体：同 §4「初始化会话」的 `scene`/`levelId`/`devices`/`links`，校验规则一致。
+- 响应 HTTP 200：`{ "status": "updated" }`。
+- 错误：会话不存在 410 `SESSION_GONE`；场景非法 400 `INVALID_SCENE`。
+- 语义为**全量替换**而非增量：请推送变更后的完整设备/接线清单。已执行的配置进度（每设备已完成动作）不受影响。
+
 ## 5. 接口二：提交命令（核心调用）
 
 `POST /api/gateway/sessions/{sessionId}/commands`
@@ -165,6 +179,21 @@ HTTP 200：
 | 400 | `INVALID_REQUEST` | `deviceId` 或 `command` 缺失 |
 | 400 | `UNKNOWN_DEVICE` | 设备不在场景，检查 deviceId 与创建会话时是否一致（仅结构化 `devices` 非空时会出现；自由描述模式不校验） |
 
+### 5.4 输出契约：终端只呈现回显与错误
+模型返回的原始文本含三部分：命令回显 + 提示符行（如 `<R1>`/`[R1]`）+ 末行 `[JUDGEMENT] ...`。
+服务端已拆分为 `output`/`prompt`/`judgement` 三个字段：**面向学生的终端只应渲染 `output`**（命令回显，
+错误命令的 `output` 即设备风格错误文案）。`prompt` 用于更新终端标题、`judgement`/`evidence` 为内部
+与调试信息，**不应直接输出给学生**。
+
+### 5.5 调试流式端点（仅联调，非生产）
+
+`POST /api/gateway/sessions/{sessionId}/commands/stream`（`text/event-stream`，SSE）
+
+与 `/commands` 同一条链路，但把模型输出逐段推送，供 `gateway.html` 调试控制台边生成边显示。
+事件：`meta`（{evidence, ragMs}）、`token`（{t} 原始增量）、`done`（{output,prompt,judgement,evidence,modelMs,contextCount,raw}）、`error`（{code,message}）。
+**机房生产不要调用此端**（仍用 §5 非流式 `/commands`）；流式原始 `token` 含尾部提示符/`[JUDGEMENT]`，
+由调试前端渲染时剔除，不影响生产输出。
+
 ## 6. 判定语义与服务端行为（机房必读）
 
 ### 6.1 `OK`
@@ -182,9 +211,10 @@ HTTP 200：
 - 会话历史与步骤进度**不推进**——学生补齐前置命令后重试同一命令即可通过；
 - 机房按 `ERROR` 同样渲染即可，`reason` 可直接展示。
 
-### 6.4 模型记忆
-服务端按会话维护多轮对话历史（超长自动压缩），因此模型"记得"之前配过的 VLAN、IP、路由，
-后续命令的回显与判定会保持一致。机房无需重复发送历史。
+### 6.4 模型记忆（快照式）
+服务端每轮命令都会随附一段【当前拓扑快照】（当前设备清单、每台设备最新提示符/视图、已确立的
+配置动作、物理接线）并附上最近几轮原始命令与回显，模型以此为准保持配置一致，因此“记得”之前
+配过的 VLAN、IP、路由。机房无需重复发送历史；若拓扑中途变化，调 §4.4 的 `/scene` 推送新场景即可。
 
 ## 7. 接口三：结束会话
 
