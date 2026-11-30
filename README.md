@@ -20,6 +20,8 @@ mvn spring-boot:run
 
 基础地址不含 `/chat/completions`，程序追加该路径。模型需支持Chat Completions的JSON输出模式。可选 `AI_TIMEOUT_SECONDS` 为5～180秒，默认60秒。也可参照 `config/ai.example.yml` 创建已被Git忽略的 `config/ai.local.yml`。密钥只留后端，不输入命令或补充背景。配置变更后重启后端。“AI已配置”不等于认证成功。
 
+语义召回使用随 jar 发布的本地哈希伪向量（`knowledge/v1/vectors.jsonl`，manifest 记录 `provider=local-hash-v1`、维度 128），已进入 gateway 检索主链路作为四路召回之一。可调项在 `application.yml` 的 `gateway.retrieval` 段：`vector-enabled: false` 时该召回路整路关闭，检索退回词法与命令匹配；`top-k`、`char-budget` 控制注入规模。将来替换为真实 embedding 模型时，只重建向量发布物并迁移 pgvector/Qdrant，运行时接口不变（详见 `docs/superpowers/specs/2026-11-27-拓扑任务图混合RAG设计.md`）。
+
 另开终端：
 
 ```powershell
@@ -32,7 +34,7 @@ npm run dev
 
 ## 操作
 
-1. 打开页面即可使用单终端，初始提示符 `<HUAWEI>`。首页不再展示实验关卡和设备选择；内部保留默认 p03-l01/R1 会话及原有状态隔离。
+1. 打开页面后工作区为空；在「实验关卡」下拉里选本次要做的关卡（18 个关卡按项目分组，项目内标题重复，靠分组区分），再点「＋ 新增设备」创建交换机、路由器或 PC，创建后自动打开它的终端。终端里第一条提示符统一显示 `<Huawei>`，执行过命令后才跟随后端返回的真实提示符。切关卡不影响其他关卡已打开的终端，刷新后回到上次所在关卡。
 2. 输入 `sys` 后按Tab，补全为 `system-view `；再按Enter，成功后显示 `[HUAWEI]`。直接输入完整命令也可以。
 3. 输入 `sysname SW1` 后显示 `[SW1]`；再输入 `interface GigabitEthernet0/0/1` 进入接口视图。
 4. 输入 `ip address 10.1.1.1 24`，状态表更新。`display this` 查看当前视图配置，`quit` 退一级，`return` 回用户视图。
@@ -53,15 +55,15 @@ Console/VTY 属于终端登录配置，TCP/UDP port 属于服务或 ACL 参数�
 | 配置 | 资料中的物理接口，Vlanif/LoopBack/Eth-Trunk逻辑接口创建，接口IP、shutdown、VLAN、access默认VLAN、静态路由、console/VTY基础认证配置 |
 | 查询 | display current-configuration/this/interface/vlan/ip routing-table；基于当前状态生成，路由查询仅显示配置 |
 | 保存 | save的Y/N确认；内存区分运行配置与启动配置 |
-| 隔离 | 按关卡+设备隔离；同一设备为本机浏览器共享，尚无用户隔离 |
+| 隔离 | 登录用户隔离工作区（`owner:levelId:deviceId`），再按关卡+设备划分；账号在 `config/users.yml` 配置 |
 | AI | 有效命令调用模型；只接收结构化说明和合法引用，不能覆盖状态或提示符 |
-| RAG | 18关卡、406条命令实例、322切片；精确命令加关键词检索，按关卡/设备/审核状态过滤，最多6条 |
+| RAG | 18关卡、406条命令实例、322切片；精确命令加关键词检索，按当前关卡/设备/审核状态过滤，最多4块（扩块后共受 1500 字预算） |
 
 资料覆盖不等于行为覆盖。18关卡文本和表格已进入发布数据；仅静态路由关卡的配置片段完成首批语义核验，未审核和冲突片段不提供给AI作为权威证据。图片独有参数、SSH缺失和原文矛盾保留资料说明。接口按当前设备资料初始化，目标IP不预配置，允许用户输入其他合法IP。
 
 尚未实现多设备拓扑连接与报文转发、OSPF/RIP收敛、ACL转发、NAT、MSTP、VRRP、完整AAA/SSH及聚合链路协议。已注册的 `ping`、`ospf`、`acl` 返回未支持；未注册命令返回未识别，不代表真实VRP不支持。逻辑接口创建不代表协议已实现。设备类型尚未限制物理接口二三层能力。
 
-状态仅存后端内存，重启后端会清空，包括save配置。尚无数据库、向量服务或用户隔离。
+状态仅存后端内存，重启后端会清空，包括save配置。未使用数据库和向量数据库；语义召回向量作为知识库发布文件随 jar 读取并在启动时校验哈希，向量不可用时自动退回词法检索。绑定关卡的 gateway 会话另有一道确定性顺序门禁（`gateway.order-validation`）：跳步命令由命令注册表直接返回 ORDER_ERROR，不经模型判定。
 
 ## 新接口
 
@@ -101,7 +103,7 @@ python scripts/build_knowledge.py --check
 python -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-仅从 `docs/knowledge-base/虚拟仿真实验知识库.md` 构建。发布文件位于 `backend/src/main/resources/knowledge/v1/`，包括levels、steps、chunks和manifest；后端启动校验哈希，资料修改后需重建后端。steps仅保存来源，不驱动后续指令展示/执行。
+仅从 `docs/knowledge-base/虚拟仿真实验知识库.md` 构建。发布文件位于 `backend/src/main/resources/knowledge/v1/`，包括levels、steps、chunks、topology、tasks、command-specs、vectors和manifest；后端启动校验哈希，资料修改后需重建后端。steps仅保存来源，不驱动后续指令展示/执行；command-specs 是确定性顺序门禁的事实源，前置依赖需人工核验后登记。
 
 ```powershell
 # backend目录，JDK21

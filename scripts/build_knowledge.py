@@ -111,7 +111,51 @@ def build(path):
         for step in (s for s in steps if s['levelId']==level['id']):
             hit=next((c for c in scoped if c['deviceId']==step['deviceId'] and step['command'] in c['commands']),None)
             step['chunkId']=hit['id'] if hit else ''
-    return dict(levels=levels,steps=steps,chunks=chunks)
+        # 首版只把资料完整度发布出来；拓扑和行为尚未逐关卡核验，因此不可通关。
+        level['topologyStatus'] = 'incomplete'
+        level['contentStatus'] = 'partial' if level['issues'] else 'unreviewed'
+        level['behaviorStatus'] = 'unsupported'
+        level['passable'] = False
+        level['requiredTaskIds'] = [s['id'] for s in steps if s['levelId'] == level['id']]
+
+    topology = []
+    for level in levels:
+        nodes = [{'id': d['id'], 'role': d['kind'], 'name': d['name'],
+                  'interfaces': d['interfaces']} for d in level['devices']]
+        topology.append({'id': level['id'] + '-topology-01', 'levelId': level['id'],
+                         'version': '1', 'status': 'incomplete', 'nodes': nodes,
+                         'edges': [], 'invariants': [], 'sourceRefs': [path.name]})
+
+    tasks, command_specs = [], []
+    for step in steps:
+        task_id = step['id'] + '-task'
+        tasks.append({'id': task_id, 'levelId': step['levelId'], 'actionId': step['id'],
+                      'title': step['command'], 'order': step['order'],
+                      # 文档排版顺序不是硬依赖；只有人工核验的任务关系才可写入这里。
+                      'prerequisiteIds': [],
+                      'status': 'unreviewed', 'topologyId': step['levelId'] + '-topology-01'})
+        command_specs.append({'id': step['id'] + '-spec', 'actionId': step['id'],
+                              'taskId': task_id, 'levelId': step['levelId'],
+                              'deviceId': step['deviceId'], 'command': step['command'],
+                              'requiredView': step['requiredView'],
+                              'prerequisiteIds': [],
+                              'effects': [], 'executionSupport': 'unsupported',
+                              'reviewStatus': step['reviewStatus']})
+
+    def vectorize(value, dimension=128):
+        # 可重复的离线基线向量；生产环境替换 provider/model 即可重建发布物。
+        out = []
+        for i in range(dimension):
+            digest = hashlib.sha256((f'local-hash-v1:{i}:'.encode() + value.encode('utf-8'))).digest()
+            out.append((digest[0] / 127.5) - 1.0)
+        norm = sum(x * x for x in out) ** 0.5 or 1.0
+        return [round(x / norm, 8) for x in out]
+
+    vectors = [{'id': c['id'], 'values': vectorize(c['content'] + ' ' + ' '.join(c['commands']), 128),
+                'contentHash': hashlib.sha256(c['content'].encode('utf-8')).hexdigest(),
+                'provider': 'local-hash-v1', 'model': 'local-hash-v1'} for c in chunks]
+    return dict(levels=levels,steps=steps,chunks=chunks,topology=topology,tasks=tasks,
+                commandSpecs=command_specs,vectors=vectors)
 
 
 def main():
@@ -119,8 +163,12 @@ def main():
     source=ROOT/'docs/knowledge-base/虚拟仿真实验知识库.md'
     data=build(source); dest=ROOT/'backend/src/main/resources/knowledge/v1'
     files={'levels.json':json.dumps(data['levels'],ensure_ascii=False,indent=2)+'\n'}
-    for kind in ('steps','chunks'): files[kind+'.jsonl']=''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in data[kind])
-    manifest=dict(version='text-v1-'+hashlib.sha256(source.read_bytes()).hexdigest()[:10],sourceSha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+    for key, kind in (('steps','steps'),('chunks','chunks'),('topology','topology'),('tasks','tasks'),('command-specs','commandSpecs'),('vectors','vectors')):
+        files[key+'.jsonl']=''.join(json.dumps(x,ensure_ascii=False,separators=(',',':'))+'\n' for x in data[kind])
+    source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest=dict(version='text-v1-'+source_hash[:10],sourceSha256=source_hash,
+                  schemaVersion='topology-task-rag-v1', chunkerVersion='semantic-task-v1',
+                  embedding={'provider':'local-hash-v1','model':'local-hash-v1','dimension':128,'templateVersion':'retrieval-v1'},
                   files={name:hashlib.sha256(value.encode()).hexdigest() for name,value in files.items()})
     files['manifest.json']=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
     dest.mkdir(parents=True,exist_ok=True)
@@ -128,7 +176,7 @@ def main():
         p=dest/name
         if args.check:
             if p.read_text(encoding='utf-8')!=content: raise SystemExit(f'Stale release: {name}')
-        else: p.write_text(content,encoding='utf-8',newline='\n')
+        else: p.write_bytes(content.encode('utf-8'))
     print({key:len(value) for key,value in data.items()})
 
 if __name__=='__main__': main()

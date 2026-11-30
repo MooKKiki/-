@@ -1,9 +1,21 @@
 {
-  "version": "text-v1-fc175ffcb4",
-  "sourceSha256": "fc175ffcb417195c26cb63d3116775f30a8c5abacacf6fdd51b8661add167f53",
+  "version": "text-v1-0f43308f2a",
+  "sourceSha256": "0f43308f2a31edfb689fec89ce83f4ce80ec51668538b58e19e536535c44ac3d",
+  "schemaVersion": "topology-task-rag-v1",
+  "chunkerVersion": "semantic-task-v1",
+  "embedding": {
+    "provider": "local-hash-v1",
+    "model": "local-hash-v1",
+    "dimension": 128,
+    "templateVersion": "retrieval-v1"
+  },
   "files": {
-    "levels.json": "fe5e2439a8b066f69bc7784921f27a5b32a467d864c84171f77d22dc20206aaf",
-    "steps.jsonl": "f194b99e4174dcaa6908de295d6706747363da08d9133fe75ec34b9200cfa147",
-    "chunks.jsonl": "262f5bf40dbcfd78feeb99f9173d30aed234704cea75c921807b8295b5077b74"
+    "levels.json": "1034a4399cb65fa521425526470e417e9ff1bfeee5a5c6bd14ad8d9d2f38c8a0",
+    "steps.jsonl": "4088a629c0ef3ecb3fc11a9de751c9b2d36bb520d8d9d2c6ec685dd907910bc4",
+    "chunks.jsonl": "3abfbc486aaca6f37f29248858e50475f2294d46adc797f75761a7c9d5a74818",
+    "topology.jsonl": "50c084c7aaf48e5da0ac824fa7335526b3ef69b048619889722df1b732c2115d",
+    "tasks.jsonl": "090b3608d116a50d65172d3beb5fcbc677075f8aa755d4404a38bc5b267279a8",
+    "command-specs.jsonl": "d307909f2bbfeacb6b7c27d1ca4969197f61f8e2094905ede3819b98f2215ad6",
+    "vectors.jsonl": "10f5220847f68e5b57761a499dd580ae2b21d9e7ea7f6134b23c55bb6c271972"
   }
 }

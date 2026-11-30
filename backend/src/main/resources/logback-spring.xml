@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  统一日志配置：控制台 + 文件双通道。
+  文件默认写到 D:/HM_code/20261123/logs/rag.log（绝对路径，不受 IDEA/mvn 工作目录影响），
+  可用环境变量 RAG_LOG_HOME 覆盖目录。每天滚动一次，保留 7 天。
+  排查 RAG/模型耗时：在 rag.log 中搜 [RAG开始] [RAG证据] [RAG结束] [命令耗时]。
+-->
+<configuration>
+    <property name="LOG_HOME" value="${RAG_LOG_HOME:-D:/HM_code/20261123/logs}"/>
+    <property name="PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{28} -- %msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><pattern>${PATTERN}</pattern><charset>UTF-8</charset></encoder>
+    </appender>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_HOME}/rag.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_HOME}/rag-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>7</maxHistory>
+        </rollingPolicy>
+        <encoder><pattern>${PATTERN}</pattern><charset>UTF-8</charset></encoder>
+        <immediateFlush>true</immediateFlush>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+</configuration>

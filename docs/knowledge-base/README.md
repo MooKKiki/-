@@ -13,7 +13,7 @@
 
 从项目根目录运行 `python scripts/export_lab_knowledge.py` 可重新导出 DOCX 的文字到 archive；`--check` 只核对原文导出是否匹配 DOCX，不检查人工整理结果。脚本不再覆盖整理版。需要 Python 3.10 或更新版本，仅用标准库。
 
-运行 `python scripts/build_knowledge.py` 从整理版构建发布数据；`--check` 校验发布文件与正文是否一致。产物位于 `backend/src/main/resources/knowledge/v1/`：18关卡的 `levels.json`、406条命令实例的 `steps.jsonl`、322条切片的 `chunks.jsonl` 和包含SHA-256哈希的 `manifest.json`。后端启动校验哈希，按关卡、设备、完整命令和关键词检索，不依赖向量或embedding服务。
+运行 `python scripts/build_knowledge.py` 从整理版构建发布数据；`--check` 校验发布文件与正文是否一致。产物位于 `backend/src/main/resources/knowledge/v1/`：18关卡的 `levels.json`、406条命令实例的 `steps.jsonl`、322条切片的 `chunks.jsonl`，以及拓扑快照、任务图、命令规格与本地哈希向量发布物和含SHA-256哈希的 `manifest.json`。后端启动校验哈希，按关卡、设备、完整命令和关键词检索，语义路由随 jar 发布的向量文件，不依赖在线 embedding 服务。
 
 切片保存来源、设备、内容类型、reviewStatus。p03-l01静态路由配置片段是首批核验内容；p01-l01及p06-l02保留冲突标记，其他片段为unreviewed。AI只接收verified资料；查阅接口可返回其他状态。不能将全部322条称为已审核。
 

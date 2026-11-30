@@ -1,0 +1,80 @@
+package com.hmlab.ensp.gateway;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hmlab.ensp.gateway.GatewayTypes.ChatMessage;
+import com.hmlab.ensp.simulation.AiProperties;
+import com.hmlab.ensp.simulation.SimulationException;
+import org.springframework.stereotype.Component;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 基于 OpenAI 兼容 /chat/completions 的多轮纯文本对话客户端，供 gateway 使用。
+ * 复用 simulation 包的 AiProperties 配置源；不启用 JSON 模式，回显以拟真文本返回。
+ */
+@Component
+public class GatewayAiClient implements GatewayModel {
+    private final AiProperties properties;
+    private final ObjectMapper mapper;
+    private final HttpClient http;
+
+    public GatewayAiClient(AiProperties properties, ObjectMapper mapper) {
+        this.properties = properties;
+        this.mapper = mapper;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+
+    private static boolean present(String s) { return s != null && !s.isBlank(); }
+
+    @Override public boolean configured() {
+        return present(properties.baseUrl()) && present(properties.model()) && present(properties.apiKey());
+    }
+    @Override public String model() { return properties.model() == null ? "" : properties.model(); }
+
+    @Override public String reply(String system, List<ChatMessage> history) {
+        if (!configured()) throw new SimulationException("AI_NOT_CONFIGURED", "请先在后端配置 AI_BASE_URL、AI_MODEL、AI_API_KEY，再重启服务。", 503);
+        try {
+            URI endpoint = URI.create(properties.baseUrl().replaceAll("/+$", "") + "/chat/completions");
+            boolean local = "127.0.0.1".equals(endpoint.getHost()) || "localhost".equals(endpoint.getHost());
+            if (!("https".equals(endpoint.getScheme()) || (local && "http".equals(endpoint.getScheme())))
+                || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null)
+                throw new SimulationException("AI_ENDPOINT_INVALID", "模型地址必须为 HTTPS API 基础地址；本地测试可用 HTTP。", 503);
+            var messages = new ArrayList<Map<String, String>>();
+            messages.add(Map.of("role", "system", "content", system));
+            for (ChatMessage m : history) messages.add(Map.of("role", m.role(), "content", m.content()));
+            var requestBody = Map.of("model", properties.model(), "stream", false, "messages", messages);
+            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(properties.timeoutSeconds()))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + properties.apiKey())
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(requestBody), StandardCharsets.UTF_8)).build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                String hint = switch (response.statusCode()) {
+                    case 401, 403 -> "模型认证失败，请检查本地 API Key 和服务权限。";
+                    case 429 -> "模型服务限流或额度不足，请稍后重试。";
+                    default -> "模型请求失败（HTTP " + response.statusCode() + "），请检查地址与模型配置。";
+                };
+                throw new SimulationException("AI_UPSTREAM_ERROR", hint, 502);
+            }
+            if (response.body().length() > 400000) throw new IllegalArgumentException("oversized response");
+            var root = mapper.readTree(response.body());
+            var choice = root.path("choices").path(0);
+            if (!"stop".equals(choice.path("finish_reason").asText()))
+                throw new SimulationException("AI_INCOMPLETE", "模型响应未正常结束，请重试。", 502);
+            var content = choice.path("message").path("content");
+            if (!content.isTextual()) throw new SimulationException("AI_INVALID_RESPONSE", "模型未返回有效文本。", 502);
+            return content.textValue();
+        } catch (SimulationException ex) { throw ex; }
+        catch (java.net.http.HttpTimeoutException ex) { throw new SimulationException("AI_TIMEOUT", "模型响应超时，不会自动重试。", 504); }
+        catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new SimulationException("AI_INTERRUPTED", "分析已中断。", 503); }
+        catch (java.io.IOException ex) { throw new SimulationException("AI_UNREACHABLE", "无法访问模型服务，请检查网络和 API 地址。", 502); }
+        catch (RuntimeException ex) { throw new SimulationException("AI_INVALID_RESPONSE", "模型配置或返回格式无效。", 502); }
+    }
+}

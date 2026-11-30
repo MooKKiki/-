@@ -7,3 +7,16 @@ simulation:
     model: gpt-4o-mini
     api-key: sk-替换为你的密钥
     timeout-seconds: 60
+    # 若供应商不支持 stream_options.include_usage，可设 false；耗时统计不受影响。
+    include-stream-usage: true
+  # 向量召回用的 embedding 服务（它不是向量数据库，向量文件仍然随仓库发布）。
+  # base-url 以 OpenAI 兼容目录结尾，程序自行追加 /embeddings；百炼控制台的“API Base URL”
+  # 写成 /api/v1 是原生协议，请求体不同，本程序不采用。
+  embedding:
+    enabled: true                       # 置 false 时语义召回整路关闭，检索退回纯词法
+    base-url: https://<工作空间ID>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
+    # 通用域名也可以用：https://dashscope.aliyuncs.com/compatible-mode/v1
+    model: text-embedding-v4            # 可选 qwen3.7-text-embedding(-flash)；单次最多 10 条文本
+    dimension: 1024                     # 需与 knowledge/v1 向量文件和 manifest 记录一致，改动要重建
+    api-key: sk-替换为你的百炼密钥        # 与上面 chat 的密钥分开，除非 chat 也走百炼
+    timeout-seconds: 5                  # 单条命令向量化的超时，超时该路返回空而不阻断命令

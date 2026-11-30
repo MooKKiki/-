@@ -4,7 +4,12 @@ frontend/dist/
 .cache/
 config/device.yml
 config/ai.local.yml
+config/users.yml
 *.log
+# 每轮对话上下文 JSONL 记录（含命令与模型输入，不提交）
+*.jsonl
+!docs/**/*.jsonl
+!backend/src/main/resources/**/*.jsonl
 .idea/
 *.iml
 .DS_Store
@@ -13,3 +18,6 @@ config/ai.local.yml
 !.env.example
 # Office 临时锁文件（~$xxx.docx / ~$xxx.xlsx 等）
 ~$*
+# Python 缓存
+__pycache__/
+*.pyc

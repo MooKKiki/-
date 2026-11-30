@@ -10,7 +10,8 @@ public final class SimulationTypes {
     public enum Action { COMMAND, CABLE, POWER }
     public record Event(@NotNull UUID requestId, @Min(0) long expectedRevision,
                         @NotNull Action type, @Size(max=2000) String command,
-                        @Size(max=64) String portId, Boolean enabled, @Size(max=4000) String data) {}
+                        @Size(max=64) String portId, Boolean enabled, @Size(max=4000) String data,
+                        @Size(max=32) String levelId, @Size(max=32) String focusDevice) {}
     public record Port(@NotBlank @Size(max=64) String id, @NotNull Boolean adminUp,
                        @NotNull Boolean cableConnected,
                        @NotNull @Pattern(regexp="ACCESS|TRUNK|HYBRID") String mode,
@@ -29,9 +30,10 @@ public final class SimulationTypes {
         }
     }
     public record Analysis(@NotNull Boolean accepted, @NotNull @Size(max=16000) String output,
-                           @NotBlank @Size(max=4000) String explanation, @NotNull @Valid State state) {}
+                           @NotBlank @Size(max=4000) String explanation, @NotNull @Valid State state,
+                           @Valid @Size(max=6) List<String> citations) {}
     public record Result(UUID requestId, long revision, boolean accepted, String output,
-                         String explanation, State state) {}
+                         String explanation, State state, List<SimulationRetriever.Evidence> evidence, List<String> citations) {}
     public static State initial() {
         return new State("Huawei", true, "USER", "", List.of(1),
             List.of(new Port("GigabitEthernet0/0/1", true, false, "HYBRID", 1),

@@ -5,25 +5,25 @@ spring:
   application:
     name: ensp-console
   config:
-    import: optional:file:../config/device.yml,optional:file:config/device.yml,optional:file:../config/ai.local.yml,optional:file:config/ai.local.yml
-ensp:
-  device:
-    id: switch-1
-    name: 实验交换机
-    terminal:
-      protocol: unconfigured
-      host: 127.0.0.1
-      port: 2000
-      charset: UTF-8
-    monitor:
-      protocol: unconfigured
-      host: 127.0.0.1
-      port: 22
-      poll-interval-ms: 2000
-      stale-after-ms: 5000
+    import: optional:file:../config/ai.local.yml,optional:file:config/ai.local.yml
 simulation:
   ai:
     base-url: ${AI_BASE_URL:}
     model: ${AI_MODEL:}
     api-key: ${AI_API_KEY:}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+    include-stream-usage: ${AI_INCLUDE_STREAM_USAGE:true}
+# gateway 确定性顺序门禁与 RAG 检索参数（默认值与代码内常量一致，不配置即保持现状）
+gateway:
+  # 绑定 levelId 的会话先过 CommandOrderValidator，跳步命令不调模型直接 ORDER_ERROR
+  order-validation: ${GATEWAY_ORDER_VALIDATION:true}
+  # 每轮对话把送入模型的完整上下文以 JSONL 追加写入文件（路径相对后端工作目录）
+  session-context:
+    enabled: ${GATEWAY_SESSION_CONTEXT_ENABLED:true}
+    file: ${GATEWAY_SESSION_CONTEXT_FILE:logs/session-context.jsonl}
+  retrieval:
+    # 向量路开关：false 时只丢语义召回，精确/BM25/实体三路照常
+    vector-enabled: ${GATEWAY_VECTOR_ENABLED:true}
+    # 单次命令最多注入的证据块数与合并字符预算
+    top-k: ${GATEWAY_TOP_K:4}
+    char-budget: ${GATEWAY_CHAR_BUDGET:1500}
