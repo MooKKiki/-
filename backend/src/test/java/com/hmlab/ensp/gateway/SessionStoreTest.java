@@ -47,6 +47,58 @@ class SessionStoreTest {
         assertThat(s.canonicalScene).isEqualTo("{\"n\":2}");
     }
 
+    /** 结构化模式：保留设备进度；删除设备清理状态；接口变更重置提示符但保留进度。 */
+    @Test void updateSceneMergesDeviceStateByDeviceId() {
+        var store = new SessionStore();
+        var scene = new SceneRequest("t", "", List.of(
+            new GatewayTypes.DeviceSpec("SW1", "S5700", "SWITCH", List.of("GigabitEthernet0/0/1"), "", "", "",
+                null, null, null, List.of(), List.of()),
+            new GatewayTypes.DeviceSpec("RT1", "AR1", "ROUTER", List.of("GigabitEthernet0/0/0"), "", "", "",
+                null, null, null, List.of(), List.of()),
+            new GatewayTypes.DeviceSpec("PC1", "PC-1", "PC", List.of("Ethernet0"), "", "", "",
+                null, null, null, List.of(), List.of())), List.of());
+        var s = store.create(scene, "{}");
+        s.lastPrompt.put("SW1", "[SW1-GigabitEthernet0/0/1]");
+        s.lastPrompt.put("RT1", "[RT1]");
+        s.lastPrompt.put("PC1", "C:\\>");
+        s.putOrderState("SW1", new SessionStore.OrderState(Set.of("a"), 3));
+        s.putOrderState("RT1", new SessionStore.OrderState(Set.of("b"), 2));
+        s.putOrderState("PC1", new SessionStore.OrderState(Set.of("c"), 1));
+
+        // 删除 PC1；SW1 接口清单变化；RT1 原样保留；新增 R1。
+        var updated = new SceneRequest("t", "", List.of(
+            new GatewayTypes.DeviceSpec("SW1", "S5700", "SWITCH",
+                List.of("GigabitEthernet0/0/1", "GigabitEthernet0/0/2"), "", "", "",
+                null, null, null, List.of(), List.of()),
+            new GatewayTypes.DeviceSpec("RT1", "AR1", "ROUTER", List.of("GigabitEthernet0/0/0"), "", "", "",
+                null, null, null, List.of(), List.of()),
+            new GatewayTypes.DeviceSpec("R1", "AR1", "ROUTER", List.of("GigabitEthernet0/0/1"), "", "", "",
+                null, null, null, List.of(), List.of())), List.of());
+        s.updateScene(updated, "{\"n\":2}");
+
+        assertThat(s.lastPrompt).doesNotContainKey("PC1");                          // 删除设备清理提示符
+        assertThat(s.orderState("PC1").completedActions()).isEmpty();                // 删除设备清理进度
+        assertThat(s.lastPrompt).doesNotContainKey("SW1");                           // 改接口 → 提示符重置
+        assertThat(s.orderState("SW1").completedActions()).containsExactly("a");     // 改接口 → 进度保留
+        assertThat(s.orderState("SW1").revision()).isEqualTo(3L);
+        assertThat(s.lastPrompt).containsEntry("RT1", "[RT1]");                      // 未变更设备状态原样保留
+        assertThat(s.orderState("RT1").revision()).isEqualTo(2L);
+        assertThat(s.orderState("R1")).isEqualTo(SessionStore.OrderState.START);     // 新增设备从零开始
+    }
+
+    /** 自由描述模式没有设备 id 依据，更新场景不得清理已有设备状态。 */
+    @Test void updateSceneInFreeModeKeepsDeviceState() {
+        var store = new SessionStore();
+        var s = store.create(new SceneRequest("自由描述", "", List.of(), List.of()), "{}");
+        s.lastPrompt.put("S1", "<S1>");
+        s.putOrderState("S1", new SessionStore.OrderState(Set.of("x"), 2));
+
+        s.updateScene(new SceneRequest("自由描述2", "", List.of(), List.of()), "{}");
+
+        assertThat(s.lastPrompt).containsEntry("S1", "<S1>");
+        assertThat(s.orderState("S1").revision()).isEqualTo(2L);
+    }
+
     @Test void getRefreshesTouchAndEvictIdleRemovesStale() {
         var store = new SessionStore();
         var fresh = store.create(SCENE, "{}");
@@ -68,8 +120,8 @@ class SessionStoreTest {
         assertThat(store.delete(s.id)).isFalse();
     }
 
-    @Test void restoresSessionStateFromJsonlSnapshot(@TempDir Path dir) {
-        var file = dir.resolve("session-store.jsonl");
+    @Test void restoresSessionStateFromDbSnapshot(@TempDir Path dir) {
+        var file = dir.resolve("session-store.db");
         var mapper = new ObjectMapper();
         var p1 = new SessionPersistence(mapper, true, file.toString());
         var first = new SessionStore(p1);
@@ -93,7 +145,7 @@ class SessionStoreTest {
     }
 
     @Test void deletedSessionIsNotRestored(@TempDir Path dir) {
-        var file = dir.resolve("session-store.jsonl");
+        var file = dir.resolve("session-store.db");
         var mapper = new ObjectMapper();
         var p1 = new SessionPersistence(mapper, true, file.toString());
         var first = new SessionStore(p1);

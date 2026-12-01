@@ -13,7 +13,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * gateway 会话存储：按 sessionId 隔离，承载机房场景、多轮对话历史与每设备最新提示符。
- * 内存为主，每次状态变更追加一份 jsonl 快照（SessionPersistence），进程重启后自动恢复。
+ * 内存为主，每次状态变更落盘一份 SQLite 快照（SessionPersistence），进程重启后自动恢复。
  */
 @Component
 public class SessionStore {
@@ -49,9 +49,47 @@ public class SessionStore {
         public void putOrderState(String deviceId, OrderState state) {
             order.put(deviceId.toLowerCase(Locale.ROOT), state);
         }
-        /** 运行期更新拓扑场景（设备增删/接线变更），下一次命令的快照即反映新场景。 */
+        /**
+         * 运行期更新拓扑场景（设备增删/接线变更），下一次命令的快照即反映新场景。
+         * 结构化模式下按设备 id 差集合并状态：删除的设备清理提示符与进度；
+         * 保留设备进度不丢，但接口清单变化时提示符重置（等价于重新连接后回到用户视图）。
+         * 自由描述模式无设备 id 可依据，状态整体保留。
+         */
         public void updateScene(SceneRequest newScene, String canonical) {
-            synchronized (history) { this.scene = newScene; this.canonicalScene = canonical; }
+            synchronized (history) {
+                SceneRequest old = this.scene;
+                this.scene = newScene;
+                this.canonicalScene = canonical;
+                if (newScene == null || newScene.devices() == null || newScene.devices().isEmpty()) return;
+                var previous = new HashMap<String, GatewayTypes.DeviceSpec>();
+                if (old != null && old.devices() != null)
+                    for (var d : old.devices()) previous.put(safeLower(d.id()), d);
+                var alive = new HashSet<String>();
+                for (var d : newScene.devices()) {
+                    String key = safeLower(d.id());
+                    alive.add(key);
+                    var before = previous.get(key);
+                    if (before != null && !sameInterfaces(before, d)) removePrompt(key);
+                }
+                lastPrompt.keySet().removeIf(k -> !alive.contains(safeLower(k)));
+                order.keySet().removeIf(k -> !alive.contains(safeLower(k)));
+            }
+        }
+
+        /** 忽略大小写移除提示符（lastPrompt 以命令里的原始写法为键）。 */
+        private void removePrompt(String deviceKey) {
+            lastPrompt.keySet().removeIf(k -> safeLower(k).equals(deviceKey));
+        }
+
+        private static String safeLower(String s) {
+            return s == null ? "" : s.toLowerCase(Locale.ROOT);
+        }
+
+        /** 接口清单是否一致（顺序无关）；改接口后原接口视图提示符已失效，需要重置。 */
+        private static boolean sameInterfaces(GatewayTypes.DeviceSpec a, GatewayTypes.DeviceSpec b) {
+            var left = a.interfaces() == null ? Set.<String>of() : new HashSet<>(a.interfaces());
+            var right = b.interfaces() == null ? Set.<String>of() : new HashSet<>(b.interfaces());
+            return left.equals(right);
         }
     }
 
@@ -70,7 +108,7 @@ public class SessionStore {
         restore(persistence.load());
     }
 
-    /** 启动恢复：同一 sessionId 取最后一条快照，已过空闲期的会话不再复活；恢复后重写文件压缩重复行与墓碑。 */
+    /** 启动恢复：会话快照按 sessionId 唯一，已过空闲期的会话不再复活；恢复后清理过期/已删会话。 */
     private void restore(List<SessionPersistence.Snapshot> snapshots) {
         long deadline = System.currentTimeMillis() - IDLE_MILLIS;
         var kept = new ArrayList<SessionPersistence.Snapshot>();
@@ -88,10 +126,10 @@ public class SessionStore {
             kept.add(snap);
         }
         persistence.rewrite(kept);
-        if (!kept.isEmpty()) log.info("从 jsonl 快照恢复会话 {} 个", kept.size());
+        if (!kept.isEmpty()) log.info("从 SQLite 快照恢复会话 {} 个", kept.size());
     }
 
-    /** 把会话当前完整状态追加写入快照文件；无持久化（测试）时为空操作。 */
+    /** 把会话当前完整状态落盘为快照；无持久化（测试）时为空操作。 */
     public void save(LabSession session) {
         if (persistence == null) return;
         List<ChatMessage> history;

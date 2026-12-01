@@ -44,7 +44,10 @@ public final class CommandOrderValidator {
         List<KnowledgeCatalog.CommandSpec> viewOk = matches.stream().filter(s -> viewAllows(s, givenView)).toList();
         if (viewOk.isEmpty()) {
             var blocked = matches.get(0);
-            return rejected("VIEW_ERROR", "当前视图不允许执行该命令。", blocked.actionId(), blocked.prerequisiteIds(), specs, completed, revision);
+            String required = blocked.requiredView() == null || blocked.requiredView().isBlank()
+                ? "" : "（需在 " + blocked.requiredView() + " 视图执行）";
+            return rejected("VIEW_ERROR", "当前视图不允许执行该命令" + required + "。",
+                blocked.actionId(), blocked.prerequisiteIds(), specs, completed, revision);
         }
         var ready = viewOk.stream()
                 .filter(s -> s.prerequisiteIds().stream().allMatch(completed::contains))

@@ -6,6 +6,7 @@ import com.hmlab.ensp.simulation.CommandOrderValidator;
 import com.hmlab.ensp.simulation.SimulationException;
 import com.hmlab.ensp.simulation.SimulationRetriever;
 import com.hmlab.ensp.simulation.SimulationRetriever.Evidence;
+import com.hmlab.ensp.simulation.VrpCompletion;
 import com.hmlab.ensp.workbench.KnowledgeCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GatewayService {
     /** 命令端到端耗时埋点：与 SimulationRetriever 的 [RAG开始]/[RAG结束] 同一 logger，文件里可直接串读。 */
     private static final Logger perf = LoggerFactory.getLogger("com.hmlab.ensp.perf");
+    /** VRP 命令补全纯函数：只依赖设备类型/提示符/接口清单，不读写会话。 */
+    private static final VrpCompletion COMPLETION = new VrpCompletion();
     private final SessionStore store;
     private final GatewayModel model;
     private final SimulationRetriever retriever;
@@ -225,6 +228,22 @@ public class GatewayService {
 
     public boolean delete(UUID sessionId) { return store.delete(sessionId); }
 
+    /** Tab 补全：按该设备当前提示符推断视图，返回候选命令；只读接口，不调模型、不改会话状态。 */
+    public CompletionResponse complete(UUID sessionId, String deviceId, String line) {
+        if (deviceId == null || deviceId.isBlank())
+            throw new SimulationException("INVALID_COMMAND", "请提供设备与补全内容。", 400);
+        var session = session(sessionId);
+        Optional<DeviceSpec> spec = Optional.empty();
+        if (!session.scene.devices().isEmpty()) {
+            spec = device(session.scene, deviceId);
+            if (spec.isEmpty()) throw new SimulationException("UNKNOWN_DEVICE", "该设备不在当前场景中。", 400);
+        }
+        String type = spec.map(DeviceSpec::type).orElse("");
+        List<String> interfaces = spec.map(DeviceSpec::interfaces).orElse(List.of());
+        var result = COMPLETION.complete(type, deviceId, promptOf(session, deviceId), line, interfaces);
+        return new CompletionResponse(result.line(), result.candidates());
+    }
+
     /** 运行期更新会话场景（设备增删/接线变更）：校验后写回，下一次命令的快照即反映新拓扑。 */
     public void updateScene(UUID sessionId, SceneRequest raw) {
         SceneRequest request = normalize(raw);
@@ -237,6 +256,74 @@ public class GatewayService {
             List.of(new ChatMessage("user", canonical)));
         perf.info("[命令耗时] 场景更新 level=\"{}\" 设备={}台",
             request.levelId() == null ? "" : request.levelId(), request.devices().size());
+    }
+
+    /**
+     * 运行期增量拓扑变更：机房点击/新增设备、换型号、删设备、增删接线时按事件推送，无需重传整份场景。
+     * devices 按 id 新增或覆盖（同 id 即替换该设备的型号/类型/接口），removeDevices 删除设备并连带删除其接线；
+     * links 新增接线，removeLinks 删除接线（两端顺序无关）。任何时刻应用后，下一条命令的快照立即反映新拓扑。
+     */
+    public TopologyResult updateTopology(UUID sessionId, TopologyPatch patch) {
+        boolean empty = patch == null
+            || empty(patch.devices()) && empty(patch.removeDevices())
+            && empty(patch.links()) && empty(patch.removeLinks());
+        if (empty) throw new SimulationException("INVALID_SCENE", "请提供至少一项拓扑变更（设备或接线）。", 400);
+        var session = session(sessionId);
+        var old = session.scene;
+
+        var removed = new HashSet<String>();
+        if (patch.removeDevices() != null)
+            for (String id : patch.removeDevices()) if (id != null && !id.isBlank()) removed.add(safeLower(id));
+
+        var devices = new LinkedHashMap<String, DeviceSpec>();   // 小写 id → 设备，保持原顺序
+        if (old.devices() != null) for (var d : old.devices()) devices.put(safeLower(d.id()), d);
+        removed.forEach(devices::remove);
+        if (patch.devices() != null) for (var d : patch.devices()) {
+            if (d == null || d.id() == null || d.id().isBlank() || d.type() == null || d.type().isBlank())
+                throw new SimulationException("INVALID_SCENE", "每台设备必须包含 id 与 type。", 400);
+            devices.put(safeLower(d.id()), d);
+        }
+        if (devices.size() > 64) throw new SimulationException("INVALID_SCENE", "场景设备过多（上限 64）。", 400);
+
+        var links = new ArrayList<LinkSpec>();
+        if (old.links() != null) links.addAll(old.links());
+        links.removeIf(l -> removed.contains(safeLower(l.aDevice())) || removed.contains(safeLower(l.bDevice()))
+            || matchesAnyLink(l, patch.removeLinks()));
+        if (patch.links() != null) for (var l : patch.links()) {
+            if (l == null || !devices.containsKey(safeLower(l.aDevice())) || !devices.containsKey(safeLower(l.bDevice())))
+                throw new SimulationException("INVALID_SCENE",
+                    "接线引用了不存在的设备：" + (l == null ? "" : l.aDevice() + " ↔ " + l.bDevice()), 400);
+            if (links.stream().noneMatch(x -> sameLink(x, l))) links.add(l);
+        }
+
+        var newScene = new SceneRequest(old.scene(), old.levelId(), List.copyOf(devices.values()), List.copyOf(links));
+        String canonical = canonicalScene(newScene);
+        session.updateScene(newScene, canonical);
+        store.save(session);   // 拓扑变更后落快照，重启可恢复
+        contextLogger.logContext(sessionId.toString(), "topology-update", null, null, null,
+            List.of(new ChatMessage("user", canonical)));
+        perf.info("[命令耗时] 增量拓扑更新 设备={}台 接线={}条", devices.size(), links.size());
+        return new TopologyResult("updated", devices.size(), links.size());
+    }
+
+    private static boolean empty(Collection<?> c) { return c == null || c.isEmpty(); }
+
+    /** 两条接线是否同一条：两端设备与接口忽略大小写，且不区分 a/b 方向。 */
+    private static boolean sameLink(LinkSpec x, LinkSpec y) {
+        return sameEndpoint(x.aDevice(), x.aInterface(), y.aDevice(), y.aInterface())
+            && sameEndpoint(x.bDevice(), x.bInterface(), y.bDevice(), y.bInterface())
+            || sameEndpoint(x.aDevice(), x.aInterface(), y.bDevice(), y.bInterface())
+            && sameEndpoint(x.bDevice(), x.bInterface(), y.aDevice(), y.aInterface());
+    }
+
+    private static boolean sameEndpoint(String d1, String i1, String d2, String i2) {
+        return safeLower(d1).equals(safeLower(d2)) && safeLower(i1).equals(safeLower(i2));
+    }
+
+    private static boolean matchesAnyLink(LinkSpec link, List<LinkSpec> candidates) {
+        if (candidates == null) return false;
+        for (var c : candidates) if (c != null && sameLink(link, c)) return true;
+        return false;
     }
 
     private SessionStore.LabSession session(UUID id) {
@@ -270,6 +357,15 @@ public class GatewayService {
                 throw new SimulationException("INVALID_SCENE", "每台设备必须包含 id 与 type。", 400);
             if (!ids.add(d.id().toLowerCase(Locale.ROOT)))
                 throw new SimulationException("INVALID_SCENE", "设备 id 重复：" + d.id(), 400);
+            if (d.interfaceConfigs() != null) {
+                var names = new HashSet<String>();
+                for (var ic : d.interfaceConfigs()) {
+                    if (ic == null || ic.name() == null || ic.name().isBlank())
+                        throw new SimulationException("INVALID_SCENE", "接口配置缺少接口名：" + d.id(), 400);
+                    if (!names.add(ic.name().toLowerCase(Locale.ROOT)))
+                        throw new SimulationException("INVALID_SCENE", "接口配置重复：" + d.id() + "." + ic.name(), 400);
+                }
+            }
         }
         if (request.links() != null) for (var l : request.links()) {
             if (!ids.contains(safeLower(l.aDevice())) || !ids.contains(safeLower(l.bDevice())))
@@ -314,13 +410,35 @@ public class GatewayService {
         sb.append("设备清单：\n");
         for (var d : scene.devices()) {
             sb.append(d.id()).append(" | ").append(d.type() == null ? "-" : d.type());
+            if (d.name() != null && !d.name().isBlank()) sb.append(" | 型号 ").append(d.name());
+            if (d.hostname() != null && !d.hostname().isBlank()) sb.append(" | 主机名 ").append(d.hostname());
             sb.append(" | 提示符 ").append(promptOf(session, d.id()));
             var done = executedCommands(session, d.id());
             if (!done.isEmpty()) sb.append(" | 已执行：").append(String.join("; ", done));
             if (d.ip() != null && !d.ip().isBlank())
                 sb.append(" | 初始IP ").append(d.ip()).append(d.mask() == null || d.mask().isBlank() ? "" : "/" + d.mask());
+            if (d.mac() != null && !d.mac().isBlank()) sb.append(" | MAC ").append(d.mac());
+            if (d.gateway() != null && !d.gateway().isBlank()) sb.append(" | 网关 ").append(d.gateway());
+            if (d.dns() != null && !d.dns().isBlank()) sb.append(" | DNS ").append(d.dns());
+            if (d.services() != null && !d.services().isEmpty())
+                sb.append(" | 服务 ").append(String.join(",", d.services()));
             if (d.interfaces() != null && !d.interfaces().isEmpty())
                 sb.append(" | 接口 ").append(String.join(",", d.interfaces()));
+            if (d.interfaceConfigs() != null && !d.interfaceConfigs().isEmpty()) {
+                sb.append(" | 接口配置 ");
+                boolean first = true;
+                for (var ic : d.interfaceConfigs()) {
+                    if (ic == null || ic.name() == null || ic.name().isBlank()) continue;
+                    if (!first) sb.append("; ");
+                    first = false;
+                    sb.append(ic.name());
+                    if (ic.ip() != null && !ic.ip().isBlank())
+                        sb.append(' ').append(ic.ip()).append(ic.mask() == null || ic.mask().isBlank() ? "" : "/" + ic.mask());
+                    if (ic.mac() != null && !ic.mac().isBlank()) sb.append(" MAC ").append(ic.mac());
+                    if (ic.vlan() != null) sb.append(" vlan ").append(ic.vlan());
+                    if (ic.mode() != null && !ic.mode().isBlank()) sb.append(" mode ").append(ic.mode());
+                }
+            }
             sb.append('\n');
         }
         if (scene.links() != null && !scene.links().isEmpty()) {

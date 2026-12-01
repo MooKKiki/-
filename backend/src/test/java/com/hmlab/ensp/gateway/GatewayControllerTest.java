@@ -63,6 +63,19 @@ class GatewayControllerTest {
             .andExpect(jsonPath("$.ack").value(org.hamcrest.Matchers.containsString("已记住")));
     }
 
+    @Test void completesCommandsForCurrentView() throws Exception {
+        // Tab 补全：行首缩写按当前视图展开；设备必须属于当前场景。
+        var mvc = mvc(service(h -> "x"));
+        String id = create(mvc);
+        mvc.perform(get("/api/gateway/sessions/" + id + "/completions")
+                .param("deviceId", "SW1").param("line", "sys"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.line").value("system-view "))
+            .andExpect(jsonPath("$.candidates[0]").value("system-view"));
+        mvc.perform(get("/api/gateway/sessions/" + id + "/completions").param("deviceId", "NOPE"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("UNKNOWN_DEVICE"));
+    }
+
     @Test void rejectsBlankSceneWithoutDevices() throws Exception {
         // 既无设备清单也无场景描述 → 仍拒绝。
         var mvc = mvc(service(h -> "x"));
@@ -82,6 +95,69 @@ class GatewayControllerTest {
             .andExpect(jsonPath("$.judgement.verdict").value("OK"));
     }
 
+    @Test void topologyPatchAddsDeviceAndLinkForLaterCommands() throws Exception {
+        // 运行期点击新增设备：增量补丁写入后，该设备首次命令即通过校验，快照带型号与接线。
+        var histories = new ArrayList<List<ChatMessage>>();
+        var mvc = mvc(service(h -> { histories.add(h); return "Info: ok\n<S100>\n[JUDGEMENT] OK"; }));
+        String id = create(mvc);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/topology").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"devices":[{"id":"S100","name":"S5700","type":"SWITCH","interfaces":["GigabitEthernet0/0/1"]}],
+                     "links":[{"aDevice":"S100","aInterface":"GigabitEthernet0/0/1",
+                               "bDevice":"SW1","bInterface":"GigabitEthernet0/0/1"}]}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("updated"))
+            .andExpect(jsonPath("$.devices").value(3))
+            .andExpect(jsonPath("$.links").value(2));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"S100\",\"command\":\"display version\"}")).andExpect(status().isOk());
+
+        String snapshot = histories.get(histories.size() - 1).get(0).content();
+        assertThat(snapshot)
+            .contains("S100 | SWITCH | 型号 S5700")
+            .contains("S100.GigabitEthernet0/0/1 ↔ SW1.GigabitEthernet0/0/1");
+    }
+
+    @Test void topologyPatchReplacesDeviceModelInPlace() throws Exception {
+        // 选错型号后原地换型号：设备 id 不变，快照更新型号且不影响其它设备。
+        var histories = new ArrayList<List<ChatMessage>>();
+        var mvc = mvc(service(h -> { histories.add(h); return "<SW1>\n[JUDGEMENT] OK"; }));
+        String id = create(mvc);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/topology").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"devices\":[{\"id\":\"SW1\",\"name\":\"S3700\",\"type\":\"SWITCH\","
+                    + "\"interfaces\":[\"GigabitEthernet0/0/1\"]}]}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.devices").value(2));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"SW1\",\"command\":\"display version\"}")).andExpect(status().isOk());
+
+        String snapshot = histories.get(histories.size() - 1).get(0).content();
+        assertThat(snapshot).contains("SW1 | SWITCH | 型号 S3700").contains("PC1");
+    }
+
+    @Test void topologyPatchRemovesDeviceAndItsLinks() throws Exception {
+        // 删除设备：命令立即判为未知设备，接线随设备一并清理，快照不再出现该设备。
+        var histories = new ArrayList<List<ChatMessage>>();
+        var mvc = mvc(service(h -> { histories.add(h); return "<SW1>\n[JUDGEMENT] OK"; }));
+        String id = create(mvc);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/topology").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"removeDevices\":[\"PC1\"]}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.devices").value(1))
+            .andExpect(jsonPath("$.links").value(0));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"PC1\",\"command\":\"ipconfig\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("UNKNOWN_DEVICE"));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"SW1\",\"command\":\"display version\"}")).andExpect(status().isOk());
+        String snapshot = histories.get(histories.size() - 1).get(0).content();
+        assertThat(snapshot).doesNotContain("PC1").doesNotContain("↔");
+    }
+
     @Test void snapshotRendersExecutedCommandsAsText() throws Exception {
         // 自由描述模式下，快照必须把已确立步骤渲染成命令原文，而不是模型读不懂的 p03-l03-s0015。
         var histories = new ArrayList<List<ChatMessage>>();
@@ -95,6 +171,27 @@ class GatewayControllerTest {
             .content("{\"deviceId\":\"S1\",\"command\":\"int Vlanif 10\"}")).andExpect(status().isOk());
         String snapshot = histories.get(3).get(0).content();
         assertThat(snapshot).contains("已执行：system-view; vlan batch 10 20 30").doesNotContain("p03-l03-s0015");
+    }
+
+    @Test void snapshotRendersHostAndInterfaceConfigs() throws Exception {
+        // 快照必须带主机 MAC/DNS/主机名与服务、接口级 IP/VLAN/MAC，模型才能据此判定端口安全与三层互通。
+        var histories = new ArrayList<List<ChatMessage>>();
+        var mvc = mvc(service(h -> { histories.add(h); return "[SW1]\n[JUDGEMENT] OK"; }));
+        String id = create(mvc, """
+            {"scene":"VLAN 实验","levelId":"",
+             "devices":[
+               {"id":"SW1","type":"SWITCH","interfaces":["GigabitEthernet0/0/1"],
+                "interfaceConfigs":[{"name":"GigabitEthernet0/0/1","vlan":10,"mode":"access"}]},
+               {"id":"PC1","type":"PC","interfaces":["Ethernet0"],"ip":"192.168.1.10","mask":"255.255.255.0",
+                "gateway":"192.168.1.1","mac":"5489-98e3-1e45","dns":"8.8.8.8","hostname":"PC-1"}],
+             "links":[{"aDevice":"PC1","aInterface":"Ethernet0","bDevice":"SW1","bInterface":"GigabitEthernet0/0/1"}]}
+            """);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"SW1\",\"command\":\"display version\"}")).andExpect(status().isOk());
+        String snapshot = histories.get(1).get(0).content();
+        assertThat(snapshot)
+            .contains("主机名 PC-1").contains("MAC 5489-98e3-1e45").contains("DNS 8.8.8.8")
+            .contains("网关 192.168.1.1").contains("接口配置 GigabitEthernet0/0/1 vlan 10 mode access");
     }
 
     @Test void parsesEchoPromptAndJudgement() throws Exception {
@@ -249,7 +346,8 @@ class GatewayControllerTest {
     @Test void submitStreamCarriesRawTokensAndCleanDone() {
         var svc = service(h -> "Enter system view.\n[SW1]\n[JUDGEMENT] OK 进入系统视图");
         var scene = new GatewayTypes.SceneRequest("VLAN 实验", "",
-            List.of(new GatewayTypes.DeviceSpec("SW1", "S5700", "SWITCH", List.of(), "", "", "")), List.of());
+            List.of(new GatewayTypes.DeviceSpec("SW1", "S5700", "SWITCH", List.of(), "", "", "",
+                null, null, null, List.of(), List.of())), List.of());
         var sid = UUID.fromString(svc.createSession(scene).sessionId());
         var echo = new StringBuilder();
         final String[] rawDone = {null};

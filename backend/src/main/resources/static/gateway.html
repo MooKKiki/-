@@ -46,6 +46,7 @@
       <textarea id="scene" spellcheck="false" placeholder="直接描述场景即可，例如：有一台华为交换机 S1，PC1 的 GigabitEthernet0/0/1 接在 S1 上，PC1 的 IP 是 192.168.1.10/24…"></textarea>
       <div class="row">
         <button id="init">初始化会话</button>
+        <button id="updateTopo" disabled title="把左侧最新场景（新增/删除设备、改接线）应用到当前会话，对话与已执行进度保留">更新拓扑</button>
         <button id="reset">结束会话</button>
         <button id="fillJson" title="用结构化示例替换当前内容">填入 JSON 示例</button>
         <span id="status" class="muted">未初始化</span>
@@ -79,10 +80,16 @@ const DEFAULT_SCENE = {
   // levelId 留空则完全跳过 RAG 召回（控制台不会打 [RAG证据]/[耗时] 日志）；填如 "p03-l01" 后需重新初始化会话才生效。
   levelId: "",
   devices: [
-    { id: "SW1", name: "S5700", type: "SWITCH", interfaces: ["GigabitEthernet0/0/1","GigabitEthernet0/0/2","GigabitEthernet0/0/3"] },
-    { id: "RT1", name: "AR1", type: "ROUTER", interfaces: ["GigabitEthernet0/0/0","GigabitEthernet0/0/1"] },
-    { id: "PC1", name: "PC-1", type: "PC", interfaces: ["Ethernet0"], ip: "192.168.1.10", mask: "255.255.255.0", gateway: "192.168.1.1" },
-    { id: "PC2", name: "PC-2", type: "PC", interfaces: ["Ethernet0"], ip: "192.168.2.10", mask: "255.255.255.0", gateway: "192.168.2.1" }
+    { id: "SW1", name: "S5700", type: "SWITCH", interfaces: ["GigabitEthernet0/0/1","GigabitEthernet0/0/2","GigabitEthernet0/0/3"],
+      interfaceConfigs: [{ name: "GigabitEthernet0/0/1", vlan: 10, mode: "access" }] },
+    { id: "RT1", name: "AR1", type: "ROUTER", interfaces: ["GigabitEthernet0/0/0","GigabitEthernet0/0/1"],
+      interfaceConfigs: [
+        { name: "GigabitEthernet0/0/0", ip: "192.168.1.1", mask: "255.255.255.0" },
+        { name: "GigabitEthernet0/0/1", ip: "10.1.12.1", mask: "255.255.255.0" }] },
+    { id: "PC1", name: "PC-1", type: "PC", interfaces: ["Ethernet0"], ip: "192.168.1.10", mask: "255.255.255.0", gateway: "192.168.1.1",
+      mac: "5489-98e3-1e45", dns: "192.168.1.1", hostname: "PC-1" },
+    { id: "PC2", name: "PC-2", type: "PC", interfaces: ["Ethernet0"], ip: "192.168.2.10", mask: "255.255.255.0", gateway: "192.168.2.1",
+      mac: "5489-98e3-2b6f", dns: "192.168.2.1", hostname: "PC-2" }
   ],
   links: [
     { aDevice: "PC1", aInterface: "Ethernet0", bDevice: "SW1", bInterface: "GigabitEthernet0/0/1" },
@@ -91,7 +98,7 @@ const DEFAULT_SCENE = {
   ]
 };
 
-let sessionId = null, freeMode = false;
+let sessionId = null, freeMode = false, sessionLevel = "";
 const $ = (id) => document.getElementById(id);
 $("scene").value = "有一台华为交换机 S1（S5700），PC1 的网卡 Ethernet0 接在 S1 的 GigabitEthernet0/0/1 上；PC1 的 IP 是 192.168.1.10，掩码 255.255.255.0，网关 192.168.1.1。";
 $("fillJson").onclick = () => { $("scene").value = JSON.stringify(DEFAULT_SCENE, null, 2); syncLevelToScene(); };
@@ -197,41 +204,81 @@ async function api(path, opts) {
   return data;
 }
 
+// 解析左侧场景文本：JSON 结构化清单 → JSON 模式；其余 → 自由描述模式。
+function buildPayload(raw) {
+  const parsed = tryJson(raw);
+  if (parsed && typeof parsed === "object" && (parsed.devices || parsed.links || typeof parsed.scene === "string")) {
+    return { payload: parsed, devices: Array.isArray(parsed.devices) ? parsed.devices : [], free: false };
+  }
+  return { payload: { scene: raw, devices: [], links: [] }, devices: [], free: true };
+}
+
+// 设备下拉与占位提示：拓扑更新后同步刷新，已选设备仍存在则保留选择。
+function refreshDeviceList(devices) {
+  const list = $("device-list"); list.innerHTML = "";
+  devices.forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = d.id + " (" + d.type + ")"; list.appendChild(o); });
+  if (!freeMode && devices.length && !devices.some(d => d.id === $("device").value.trim())) $("device").value = devices[0].id;
+  $("device").placeholder = freeMode ? "设备名随手填" : "选设备";
+}
+
+// 会话已建立：开放更新拓扑入口。
+function setActiveSession(res) {
+  sessionId = res.sessionId;
+  sessionLevel = $("level").value;
+  $("updateTopo").disabled = false;
+  $("status").textContent = "会话 " + sessionId.slice(0, 8) + "…· " + (freeMode ? "自由描述模式" : "JSON 模式");
+}
+
+function clearSession() {
+  sessionId = null; sessionLevel = "";
+  $("updateTopo").disabled = true;
+  $("status").textContent = "未初始化"; $("ack").textContent = ""; $("term").innerHTML = "";
+  $("panel").innerHTML = '<span class="muted">等待命令…</span>';
+}
+
 $("init").onclick = async () => {
   const raw = $("scene").value.trim();
   if (!raw) return fail("请先填写场景：一段自由描述或 JSON 设备清单都可以");
-  let payload, devices = [];
-  const parsed = tryJson(raw);
-  if (parsed && typeof parsed === "object" && (parsed.devices || parsed.links || typeof parsed.scene === "string")) {
-    // JSON 模式：与机房正式调用一致，deviceId 必须在设备清单内。
-    payload = parsed;
-    devices = Array.isArray(payload.devices) ? payload.devices : [];
-    freeMode = false;
-  } else {
-    // 自由描述模式：整段文字透传给模型，命令时的设备名随手填、不校验。
-    payload = { scene: raw, devices: [], links: [] };
-    freeMode = true;
-  }
+  if (sessionId && !confirm("重新初始化会开启新会话，当前对话与已执行进度将丢失。\n若只是新增/删除设备或改接线，请用「更新拓扑」。确定重新初始化？")) return;
+  const { payload, devices, free } = buildPayload(raw);
+  freeMode = free;
   payload.levelId = $("level").value;   // 以下拉栏为准：选关卡才启用 RAG 与顺序校验
   $("status").textContent = "初始化中…";
   try {
     const res = await api("/api/gateway/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    sessionId = res.sessionId;
-    $("status").textContent = "会话 " + sessionId.slice(0, 8) + "…· " + (freeMode ? "自由描述模式" : "JSON 模式");
+    setActiveSession(res);
     $("ack").textContent = res.ack || "(模型未返回复述)";
-    const list = $("device-list"); list.innerHTML = "";
-    devices.forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = d.id + " (" + d.type + ")"; list.appendChild(o); });
-    $("device").value = devices.length ? devices[0].id : "";
-    $("device").placeholder = freeMode ? "设备名随手填" : "选设备";
-    $("term").innerHTML = "";
+    refreshDeviceList(devices);
+    if (devices.length) $("device").value = devices[0].id;
+    $("term").innerHTML = "";   // 仅新会话清空终端
   } catch (e) { fail(e.message); }
+};
+
+// 更新拓扑：把左侧最新场景应用到当前会话；不新建 sessionId，不清空对话与终端输出。
+$("updateTopo").onclick = async () => {
+  if (!sessionId) return fail("请先初始化会话");
+  const raw = $("scene").value.trim();
+  if (!raw) return fail("请先填写场景：一段自由描述或 JSON 设备清单都可以");
+  const { payload, devices, free } = buildPayload(raw);
+  if (free !== freeMode) return fail("结构化场景与自由描述场景不能中途切换，请先结束会话再重新初始化");
+  if ($("level").value !== sessionLevel) return fail("切换关卡请重新初始化会话（新实验从零开始）");
+  payload.levelId = $("level").value;
+  $("status").textContent = "拓扑更新中…";
+  try {
+    await api("/api/gateway/sessions/" + sessionId + "/scene", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    refreshDeviceList(devices);
+    $("status").textContent = "拓扑已更新 · " + (free ? "自由描述模式" : devices.length + " 台设备") + " · 已有进度保留";
+  } catch (e) {
+    if (e.message.includes("SESSION_GONE")) { clearSession(); return fail("会话已过期，请重新初始化会话"); }
+    fail(e.message);
+  }
 };
 function tryJson(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 
 $("reset").onclick = async () => {
   if (!sessionId) return;
   try { await api("/api/gateway/sessions/" + sessionId, { method: "DELETE" }); } catch (e) { /* 已失效可忽略 */ }
-  sessionId = null; $("status").textContent = "未初始化"; $("ack").textContent = ""; $("term").innerHTML = ""; $("panel").innerHTML = '<span class="muted">等待命令…</span>';
+  clearSession();
 };
 
 async function send() {

@@ -32,10 +32,10 @@ gateway:
   session-context:
     enabled: ${GATEWAY_SESSION_CONTEXT_ENABLED:true}
     file: ${GATEWAY_SESSION_CONTEXT_FILE:logs/session-context.jsonl}
-  # 会话状态快照（场景/历史/提示符/顺序状态），重启后自动恢复
+  # 会话状态快照（场景/历史/提示符/顺序状态），SQLite 单文件库，重启后自动恢复
   session-persistence:
     enabled: ${GATEWAY_SESSION_PERSISTENCE_ENABLED:true}
-    file: ${GATEWAY_SESSION_PERSISTENCE_FILE:logs/session-store.jsonl}
+    file: ${GATEWAY_SESSION_PERSISTENCE_FILE:logs/session-store.db}
   retrieval:
     # 向量路开关：false 时只走 BM25，提问类查询也退化为关键词召回
     vector-enabled: ${GATEWAY_VECTOR_ENABLED:true}

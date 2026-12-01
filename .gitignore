@@ -6,6 +6,10 @@ config/device.yml
 config/ai.local.yml
 config/users.yml
 *.log
+# 本地 SQLite 会话快照库（运行期生成，不提交）
+*.db
+*.db-wal
+*.db-shm
 # 每轮对话上下文 JSONL 记录（含命令与模型输入，不提交）
 *.jsonl
 !docs/**/*.jsonl

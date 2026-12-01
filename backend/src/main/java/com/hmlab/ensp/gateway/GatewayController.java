@@ -18,8 +18,10 @@ import java.util.concurrent.Executors;
  * 大模型中间层对外接口，供虚拟设备机房调用：
  * GET    /api/gateway/levels                        可选关卡列表（前端下拉栏/机房选关）
  * POST   /api/gateway/sessions                      初始化场景（设备清单+接线）
- * POST   /api/gateway/sessions/{id}/scene           运行期更新场景（设备增删/接线变更）
+ * POST   /api/gateway/sessions/{id}/scene           运行期更新场景（全量替换设备/接线）
+ * POST   /api/gateway/sessions/{id}/topology        运行期增量拓扑变更（机房点击设备/换型号/增删设备与接线）
  * POST   /api/gateway/sessions/{id}/commands        提交某台设备的一行命令（机房生产，非流式）
+ * GET    /api/gateway/sessions/{id}/completions      Tab 补全（按设备当前视图返回候选，只读不调模型）
  * POST   /api/gateway/sessions/{id}/commands/stream 同上但以 SSE 流式推送（仅供 gateway.html 调试）
  * DELETE /api/gateway/sessions/{id}                 机房换场景/退出时清理
  * 该前缀不在登录拦截范围内（AuthWebConfiguration 仅拦截 /api/lab/**），MVP 免登录。
@@ -54,9 +56,30 @@ public class GatewayController {
         return ResponseEntity.ok(Map.of("status", "updated"));
     }
 
+    /**
+     * 增量拓扑变更（机房运行期专用）：学生中途新增设备、更换型号、删除设备、增删接线时推一条补丁，
+     * 不必重传整份场景。设备按 id 新增/覆盖，接线按两端增删；应用后下一条命令的拓扑快照立即生效。
+     */
+    @PostMapping("/sessions/{sessionId}/topology")
+    public TopologyResult updateTopology(@PathVariable UUID sessionId, @RequestBody TopologyPatch patch) {
+        return service.updateTopology(sessionId, patch);
+    }
+
     @PostMapping("/sessions/{sessionId}/commands")
     public CommandResponse submit(@PathVariable UUID sessionId, @RequestBody CommandRequest request) {
         return service.submit(sessionId, request);
+    }
+
+    /**
+     * Tab 补全（机房生产可用）：按该设备当前提示符推断视图，返回候选命令。
+     * 只读接口，不请求大模型、不推进会话状态；终端对学生本次输入做本地回显即可。
+     * GET /sessions/{id}/completions?deviceId=S1&line=int+vl
+     */
+    @GetMapping("/sessions/{sessionId}/completions")
+    public CompletionResponse complete(@PathVariable UUID sessionId,
+                                       @RequestParam(defaultValue = "") String deviceId,
+                                       @RequestParam(defaultValue = "") String line) {
+        return service.complete(sessionId, deviceId, line);
     }
 
     /**
