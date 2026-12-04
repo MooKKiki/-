@@ -1,7 +1,11 @@
-"""semantic-section-v2 语义切分：结构优先、长度兜底，输出父子两级检索块。
+"""semantic-section-v3 语义切分：章节优先、递归降级、重叠保上下文。
+
+- 章节边界（### / #### / 子标题 / 原文块注释）是首选切分点；
+- 超长正文按「段落 → 句子 → 固定窗口」递归降级，保证不丢内容；
+- 同一章节的连续正文块带一小段尾部重叠，降低跨块语义断裂；
+- 输出父子两级检索块，字段与 docs/superpowers/specs/2026-11-30-RAG切片策略设计.md §5 保持一致。
 
 只做纯文本 → 块列表的转换，不做文件读写，便于单测与复用。
-产物字段与 docs/superpowers/specs/2026-11-30-RAG切片策略设计.md 的 §5 保持一致。
 """
 import re
 
@@ -9,6 +13,7 @@ MIN_CHUNK = 60        # 小于此长度不单独成块，向后合并
 TARGET_CHUNK = 300    # 达到后优先在下一个自然边界切分
 MAX_CHUNK = 500       # 正文硬上限
 CODE_MAX_CHUNK = 900  # 代码块单块上限
+OVERLAP_CHARS = 80    # 同章节连续正文块的重叠上下文字符数
 
 ANCHOR = re.compile(r'<a id="project-(\d+)-level-(\d+)"></a>')
 COMMENT = re.compile(r'<!--\s*原文(?:正文块|表)\s*(\d+)')
@@ -30,7 +35,9 @@ class _Chunker:
 
         self.levels = []
         self.chunks = []
-        self.stats = dict(dropped=0, short=0)
+        self.stats = dict(dropped=0, short=0, overlapped=0, recursive=0)
+        # 同一父块下最近一个正文块的尾部，用于生成重叠切片。
+        self.overlap_tail = {}
 
         self.level = None
         self.level_title = ''
@@ -167,17 +174,12 @@ class _Chunker:
             self._flush_prose(force=True)
             self.buf_start = line_no
         if len(line) > MAX_CHUNK:
-            # 超长单行按句子边界断开，避免整段被截断
-            rest = line
-            while len(rest) > MAX_CHUNK:
-                cut = self._sentence_boundary(rest, MAX_CHUNK)
-                self.buf.append(rest[:cut])
+            # 超长单行：按段落 → 句子 → 固定窗口递归降级，避免整段被截断。
+            self.stats['recursive'] += 1
+            for piece in self._split_recursive(line, MAX_CHUNK):
+                self.buf.append(piece)
                 self.buf_end = line_no
                 self._flush_prose(force=True)
-                rest = rest[cut:].strip()
-            if rest:
-                self.buf.append(rest)
-                self.buf_end = line_no
             return
         self.buf.append(line.rstrip())
         self.buf_end = line_no
@@ -195,7 +197,8 @@ class _Chunker:
         if len(body) < MIN_CHUNK and not force:
             # 太短：保留缓冲继续与下一段合并
             return
-        self._emit(body, self.buf_start, self.buf_end, kind='prose', commands=[], devices=[])
+        for piece in self._split_recursive(body, MAX_CHUNK):
+            self._emit(piece, self.buf_start, self.buf_end, kind='prose', commands=[], devices=[])
         self.buf = []
 
     @staticmethod
@@ -206,6 +209,42 @@ class _Chunker:
             if pos > limit // 2:
                 return pos + 1
         return limit
+
+    @staticmethod
+    def _split_recursive(text, limit):
+        """超长文本递归降级：段落 → 句子 → 固定窗口，并尽量把小片段合并回 limit 内。"""
+        blocks = [block.strip('\n') for block in re.split(r'\n\s*\n', text.strip()) if block.strip()]
+        pieces = []
+        for block in blocks:
+            for piece in _Chunker._split_block(block, limit):
+                # 小段落优先与上一片合并，避免产生大量碎片块。
+                if pieces and len(pieces[-1]) + len(piece) + 2 <= limit:
+                    pieces[-1] = pieces[-1] + '\n\n' + piece
+                else:
+                    pieces.append(piece)
+        return pieces or [text.strip()]
+
+    @staticmethod
+    def _split_block(block, limit):
+        if len(block) <= limit:
+            return [block]
+        sentences, rest = [], block
+        while len(rest) > limit:
+            cut = _Chunker._sentence_boundary(rest, limit)
+            if cut <= 0 or cut >= len(rest):
+                cut = limit
+            sentences.append(rest[:cut].strip())
+            rest = rest[cut:].strip()
+        if rest:
+            sentences.append(rest)
+        # 单句仍超长时降级为固定窗口。
+        pieces = []
+        for sentence in sentences:
+            if len(sentence) <= limit:
+                pieces.append(sentence)
+            else:
+                pieces.extend(sentence[i:i + limit].strip() for i in range(0, len(sentence), limit))
+        return [piece for piece in pieces if piece]
 
     def _emit_code(self, lines, start, end):
         while lines and not lines[-1].strip():
@@ -300,6 +339,18 @@ class _Chunker:
     def _emit(self, body, start, end, kind, commands, devices):
         level_id = self.level['id']
         heading_path = self._heading_path()
+        parent_id = self.section_id or '{0}-sec000'.format(level_id)
+        seq_in_section = self.section_chunk_seq.get(self.section_id, 0) + 1
+        raw_body = body
+        if kind == 'prose':
+            # 同一章节的后续正文块带上一块尾部重叠，避免跨块语义断裂。
+            overlap = self.overlap_tail.get(parent_id, '')
+            if seq_in_section > 1 and overlap:
+                body = '…' + overlap + '\n' + body
+                self.stats['overlapped'] += 1
+            self.overlap_tail[parent_id] = self._overlap_tail(raw_body)
+        else:
+            self.overlap_tail.pop(parent_id, None)
         prefix = ''
         if len(heading_path) >= 2:
             prefix = '【{0} / {1}】'.format(level_id, ' / '.join(heading_path))
@@ -310,7 +361,6 @@ class _Chunker:
         block_key = self.block_id if self.block_id is not None else 0
         counter_key = (level_id, block_key)
         self.counters[counter_key] = self.counters.get(counter_key, 0) + 1
-        seq_in_section = self.section_chunk_seq.get(self.section_id, 0) + 1
         self.section_chunk_seq[self.section_id] = seq_in_section
 
         chunk_type = 'configuration' if commands else ('output_sample' if kind == 'code' else ('table' if kind == 'table' else 'concept'))
@@ -318,7 +368,7 @@ class _Chunker:
         self.chunks.append(dict(
             id='{0}-b{1}-c{2:03d}'.format(level_id, block_key, self.counters[counter_key]),
             levelId=level_id,
-            parentId=self.section_id or '{0}-sec000'.format(level_id),
+            parentId=parent_id,
             blockId=block_key,
             seq=seq_in_section,
             headingPath=heading_path,
@@ -327,10 +377,22 @@ class _Chunker:
             content=content,
             charLen=len(content),
             commands=commands,
-            entities=list(dict.fromkeys(IP.findall(body))),
+            entities=list(dict.fromkeys(IP.findall(raw_body))),
             reviewStatus=self._status(level_id, commands),
             source='{0}:{1}-{2}'.format(self.file_name, start, end),
         ))
+
+    @staticmethod
+    def _overlap_tail(text, limit=OVERLAP_CHARS):
+        """取上一块尾部作为下一块的重叠上下文，尽量从句子边界开始。"""
+        if not text:
+            return ''
+        tail = text[-limit:]
+        for mark in ('。', '；', '！', '？', '\n'):
+            pos = tail.find(mark)
+            if 0 <= pos < len(tail) // 2:
+                return tail[pos + 1:].strip()
+        return tail.strip()
 
     def _status(self, level_id, commands):
         if level_id in self.conflict_levels:

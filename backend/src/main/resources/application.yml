@@ -1,6 +1,16 @@
 server:
-  address: 127.0.0.1
+  # 默认监听所有网卡，机房内其它机器/Unity 客户端可通过本机局域网 IP 访问；本机开发可设 SERVER_ADDRESS=127.0.0.1 收紧
+  address: ${SERVER_ADDRESS:0.0.0.0}
   port: 8080
+  # 访问日志：记录每个 HTTP 请求的方法、路径与状态码，用于确认机房客户端的设备/接线变更是否真的到达后端
+  tomcat:
+    accesslog:
+      enabled: true
+      directory: logs
+      prefix: access
+      suffix: .log
+      rotatable: false
+      pattern: '%t %a "%r" %s %b %D'
 spring:
   application:
     name: ensp-console
@@ -21,14 +31,39 @@ simulation:
     dimension: ${EMBEDDING_DIMENSION:1024}
     api-key: ${EMBEDDING_API_KEY:}
     timeout-seconds: ${EMBEDDING_TIMEOUT_SECONDS:5}
-# 知识库发布物版本：v2 为语义切分 + 真实 embedding；回滚改为 v1（产物仍在）
+  # 在线精排服务；未配置密钥时自动关闭，检索保持 RRF 排序
+  rerank:
+    enabled: ${RERANK_ENABLED:true}
+    # cohere：POST {base-url}/rerank；dashscope：POST {base-url}/api/v1/services/rerank/text-rerank/text-rerank
+    protocol: ${RERANK_PROTOCOL:cohere}
+    base-url: ${RERANK_BASE_URL:}
+    model: ${RERANK_MODEL:}
+    api-key: ${RERANK_API_KEY:}
+    timeout-seconds: ${RERANK_TIMEOUT_SECONDS:5}
+    top-n: ${RERANK_TOP_N:20}
+# 知识库发布物版本：hcna 仅包含教材命令回显语料，全文检索不做关卡过滤；回滚改为 v1/v2
 knowledge:
-  release: ${KNOWLEDGE_RELEASE:v2}
+  release: ${KNOWLEDGE_RELEASE:hcna}
 # gateway 确定性顺序门禁与 RAG 检索参数（默认值与代码内常量一致，不配置即保持现状）
 gateway:
   # 绑定 levelId 的会话先过 CommandOrderValidator，跳步命令不调模型直接 ORDER_ERROR
   order-validation: ${GATEWAY_ORDER_VALIDATION:true}
-  # 每轮对话把送入模型的完整上下文以 JSONL 追加写入文件（路径相对后端工作目录）
+  # 上下文体积观测：按字符估算 token（中文 0.6 / 其他 0.3），占比 = 估算总 token / 该窗口值（deepseek-flash 实测 1M）
+  context-usage:
+    window-tokens: ${GATEWAY_CONTEXT_WINDOW_TOKENS:1048576}
+  # 会话上下文压缩：估算 token 超过窗口 × trigger-ratio 时，把旧历史折叠为“摘要 + 最近 K 轮”，原文不删除
+  context-compression:
+    enabled: ${GATEWAY_CONTEXT_COMPRESSION_ENABLED:true}
+    trigger-ratio: ${GATEWAY_CONTEXT_TRIGGER_RATIO:0.8}
+    # 保留最近原文轮数（1 轮 = user + assistant）
+    keep-recent-turns: ${GATEWAY_CONTEXT_KEEP_RECENT_TURNS:12}
+    # 紧急裁剪的最小保留轮数
+    min-recent-turns: ${GATEWAY_CONTEXT_MIN_RECENT_TURNS:4}
+    # 摘要渲染字符上限
+    summary-max-chars: ${GATEWAY_CONTEXT_SUMMARY_MAX_CHARS:6000}
+    # LLM 摘要最多读取最近多少 token 的旧历史，其余由确定性摘要覆盖
+    summary-llm-input-tokens: ${GATEWAY_CONTEXT_SUMMARY_LLM_INPUT_TOKENS:65536}
+  # 会话上下文日志：每行一条 role 消息（system 一次，之后 user/assistant 逐条追加），整个文件即完整上下文
   session-context:
     enabled: ${GATEWAY_SESSION_CONTEXT_ENABLED:true}
     file: ${GATEWAY_SESSION_CONTEXT_FILE:logs/session-context.jsonl}
@@ -42,3 +77,20 @@ gateway:
     # 单次命令最多注入的证据块数与合并字符预算
     top-k: ${GATEWAY_TOP_K:3}
     char-budget: ${GATEWAY_CHAR_BUDGET:700}
+    # 三路召回的 RRF 权重与首名加成；权重为 0 等价于关闭该路
+    bm25-weight: ${GATEWAY_RRF_BM25_WEIGHT:1.0}
+    vector-weight: ${GATEWAY_RRF_VECTOR_WEIGHT:0.7}
+    small-to-big-weight: ${GATEWAY_RRF_SMALL_TO_BIG_WEIGHT:0.3}
+    top-rank-bonus: ${GATEWAY_RRF_TOP_RANK_BONUS:0.5}
+    # RRF 平滑常数：越大名次分差越平，60 为 RRF 论文默认值
+    rrf-k: ${GATEWAY_RRF_K:60}
+    # 精排融合：rerank-weight 为精排分数占比，position-decay 为 RRF 名次衰减
+    rerank-weight: ${GATEWAY_RERANK_WEIGHT:0.7}
+    position-decay: ${GATEWAY_RERANK_POSITION_DECAY:0.95}
+    rerank-top-n: ${GATEWAY_RERANK_TOP_N:20}
+    # 单路召回上限：语料已达千级，100 足够覆盖相关块；只有融合后仍缺证据时才上调
+    candidate-limit: ${GATEWAY_RRF_CANDIDATE_LIMIT:100}
+    # 向量路相似度阈值：真实 embedding 的余弦几乎恒正，0 等于不过滤，会把全量语料带进融合
+    vector-min-score: ${GATEWAY_VECTOR_MIN_SCORE:0.70}
+    # BM25 相对截断：低于榜首分数该比例的块视为弱相关，不进入融合；0 表示不截断
+    bm25-min-ratio: ${GATEWAY_BM25_MIN_RATIO:0.60}

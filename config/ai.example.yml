@@ -20,3 +20,13 @@ simulation:
     dimension: 1024                     # 需与 knowledge/v1 向量文件和 manifest 记录一致，改动要重建
     api-key: sk-替换为你的百炼密钥        # 与上面 chat 的密钥分开，除非 chat 也走百炼
     timeout-seconds: 5                  # 单条命令向量化的超时，超时该路返回空而不阻断命令
+  # 在线 Reranker：对 BM25/向量/small-to-big 的 RRF 候选再精排。
+  # 未配置或调用失败时自动退回 RRF 排序，不影响命令链路。
+  rerank:
+    enabled: true
+    protocol: cohere                    # cohere（Cohere/Jina/SiliconFlow）或 dashscope（百炼 gte-rerank）
+    base-url: https://api.cohere.com/v1 # cohere 会追加 /rerank；dashscope 会追加官方 rerank 路径
+    model: rerank-v3.5                  # 百炼可填 gte-rerank-v2
+    api-key: sk-替换为你的精排密钥
+    timeout-seconds: 5
+    top-n: 20                           # 每次送入精排的候选数

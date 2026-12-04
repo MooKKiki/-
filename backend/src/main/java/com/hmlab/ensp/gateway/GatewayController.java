@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -103,9 +104,16 @@ public class GatewayController {
                         send(emitter, "token", Map.of("t", delta));
                     }
                     public void done(CommandResponse resp, long modelMs, int contextCount, String raw) {
-                        send(emitter, "done", Map.of(
-                            "output", nz(resp.output()), "prompt", nz(resp.prompt()), "judgement", resp.judgement(),
-                            "evidence", resp.evidence(), "modelMs", modelMs, "contextCount", contextCount, "raw", nz(raw)));
+                        var done = new LinkedHashMap<String, Object>();
+                        done.put("output", nz(resp.output()));
+                        done.put("prompt", nz(resp.prompt()));
+                        done.put("judgement", resp.judgement());
+                        done.put("evidence", resp.evidence());
+                        done.put("modelMs", modelMs);
+                        done.put("contextCount", contextCount);
+                        done.put("raw", nz(raw));
+                        if (resp.state() != null) done.put("state", resp.state());
+                        send(emitter, "done", done);
                     }
                 });
                 emitter.complete();

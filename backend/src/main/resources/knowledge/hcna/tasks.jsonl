@@ -1,0 +1,406 @@
+{"id":"p01-l01-s0001-task","levelId":"p01-l01","actionId":"p01-l01-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l01-topology-01"}
+{"id":"p01-l01-s0002-task","levelId":"p01-l01","actionId":"p01-l01-s0002","title":"interface Ethernet 0/0/0","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l01-topology-01"}
+{"id":"p01-l01-s0003-task","levelId":"p01-l01","actionId":"p01-l01-s0003","title":"quit","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l01-topology-01"}
+{"id":"p01-l01-s0004-task","levelId":"p01-l01","actionId":"p01-l01-s0004","title":"system-view","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l01-topology-01"}
+{"id":"p01-l01-s0005-task","levelId":"p01-l01","actionId":"p01-l01-s0005","title":"sysname HWL-SW1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l01-topology-01"}
+{"id":"p01-l02-s0001-task","levelId":"p01-l02","actionId":"p01-l02-s0001","title":"user-interface console 0","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l02-s0002-task","levelId":"p01-l02","actionId":"p01-l02-s0002","title":"authentication-mode password","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l02-s0003-task","levelId":"p01-l02","actionId":"p01-l02-s0003","title":"set authentication password cipher consoletest","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l02-s0004-task","levelId":"p01-l02","actionId":"p01-l02-s0004","title":"quit","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l02-s0005-task","levelId":"p01-l02","actionId":"p01-l02-s0005","title":"quit","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l02-s0006-task","levelId":"p01-l02","actionId":"p01-l02-s0006","title":"save","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l02-topology-01"}
+{"id":"p01-l03-s0001-task","levelId":"p01-l03","actionId":"p01-l03-s0001","title":"user-interface vty 0 4","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0002-task","levelId":"p01-l03","actionId":"p01-l03-s0002","title":"authentication-mode password","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0003-task","levelId":"p01-l03","actionId":"p01-l03-s0003","title":"set authentication password simple 123456","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0004-task","levelId":"p01-l03","actionId":"p01-l03-s0004","title":"user privilege level 3","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0005-task","levelId":"p01-l03","actionId":"p01-l03-s0005","title":"system-view","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0006-task","levelId":"p01-l03","actionId":"p01-l03-s0006","title":"interface VLAN 1","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0007-task","levelId":"p01-l03","actionId":"p01-l03-s0007","title":"ip address 192.168.1.200 255.255.255.0","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l03-s0008-task","levelId":"p01-l03","actionId":"p01-l03-s0008","title":"telnet 192.168.1.200","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l03-topology-01"}
+{"id":"p01-l04-s0001-task","levelId":"p01-l04","actionId":"p01-l04-s0001","title":"sysname S1","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0002-task","levelId":"p01-l04","actionId":"p01-l04-s0002","title":"interface VLAN 1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0003-task","levelId":"p01-l04","actionId":"p01-l04-s0003","title":"ip address 192.168.1.200 24","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0004-task","levelId":"p01-l04","actionId":"p01-l04-s0004","title":"user-interface vty 0 4","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0005-task","levelId":"p01-l04","actionId":"p01-l04-s0005","title":"authentication-mode aaa","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0006-task","levelId":"p01-l04","actionId":"p01-l04-s0006","title":"aaa","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0007-task","levelId":"p01-l04","actionId":"p01-l04-s0007","title":"local-user xxtx password simple/cipher xxtx1234","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0008-task","levelId":"p01-l04","actionId":"p01-l04-s0008","title":"local-user xxtx privilege level 15","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0009-task","levelId":"p01-l04","actionId":"p01-l04-s0009","title":"local-user xxtx service-type telnet","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p01-l04-s0010-task","levelId":"p01-l04","actionId":"p01-l04-s0010","title":"telnet 192.168.1.200","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p01-l04-topology-01"}
+{"id":"p03-l01-s0001-task","levelId":"p03-l01","actionId":"p03-l01-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0002-task","levelId":"p03-l01","actionId":"p03-l01-s0002","title":"sysname R1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0003-task","levelId":"p03-l01","actionId":"p03-l01-s0003","title":"interface GigabitEthernet0/0/0","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0004-task","levelId":"p03-l01","actionId":"p03-l01-s0004","title":"ip address 192.168.1.254 255.255.255.0","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0005-task","levelId":"p03-l01","actionId":"p03-l01-s0005","title":"interface GigabitEthernet0/0/1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0006-task","levelId":"p03-l01","actionId":"p03-l01-s0006","title":"ip address 10.1.12.1 255.255.255.0","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0007-task","levelId":"p03-l01","actionId":"p03-l01-s0007","title":"system-view","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0008-task","levelId":"p03-l01","actionId":"p03-l01-s0008","title":"sysname R2","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0009-task","levelId":"p03-l01","actionId":"p03-l01-s0009","title":"interface GigabitEthernet0/0/0","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0010-task","levelId":"p03-l01","actionId":"p03-l01-s0010","title":"ip address 192.168.2.254 255.255.255.0","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0011-task","levelId":"p03-l01","actionId":"p03-l01-s0011","title":"interface GigabitEthernet0/0/1","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0012-task","levelId":"p03-l01","actionId":"p03-l01-s0012","title":"ip address 10.1.12.2 255.255.255.0","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0013-task","levelId":"p03-l01","actionId":"p03-l01-s0013","title":"interface GigabitEthernet0/0/2","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0014-task","levelId":"p03-l01","actionId":"p03-l01-s0014","title":"ip address 10.1.23.2 255.255.255.0","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0015-task","levelId":"p03-l01","actionId":"p03-l01-s0015","title":"system-view","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0016-task","levelId":"p03-l01","actionId":"p03-l01-s0016","title":"sysname R3","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0017-task","levelId":"p03-l01","actionId":"p03-l01-s0017","title":"interface GigabitEthernet0/0/0","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0018-task","levelId":"p03-l01","actionId":"p03-l01-s0018","title":"ip address 192.168.3.254 255.255.255.0","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0019-task","levelId":"p03-l01","actionId":"p03-l01-s0019","title":"interface GigabitEthernet0/0/1","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0020-task","levelId":"p03-l01","actionId":"p03-l01-s0020","title":"ip address 10.1.23.3 255.255.255.0","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0021-task","levelId":"p03-l01","actionId":"p03-l01-s0021","title":"ip route-static 192.168.2.0 255.255.255.0 GigabitEthernet0/0/1 10.1.12.2","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0022-task","levelId":"p03-l01","actionId":"p03-l01-s0022","title":"ip route-static 192.168.3.0 255.255.255.0 GigabitEthernet0/0/1 10.1.12.2","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0023-task","levelId":"p03-l01","actionId":"p03-l01-s0023","title":"ip route-static 192.168.1.0 255.255.255.0 GigabitEthernet0/0/1 10.1.12.1","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0024-task","levelId":"p03-l01","actionId":"p03-l01-s0024","title":"ip route-static 192.168.3.0 255.255.255.0 GigabitEthernet0/0/2 10.1.23.3","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0025-task","levelId":"p03-l01","actionId":"p03-l01-s0025","title":"ip route-static 192.168.1.0 255.255.255.0 GigabitEthernet0/0/1 10.1.23.2","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0026-task","levelId":"p03-l01","actionId":"p03-l01-s0026","title":"ip route-static 192.168.2.0 255.255.255.0 GigabitEthernet0/0/1 10.1.23.2","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l01-s0027-task","levelId":"p03-l01","actionId":"p03-l01-s0027","title":"dis ip routing-table","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l01-topology-01"}
+{"id":"p03-l02-s0001-task","levelId":"p03-l02","actionId":"p03-l02-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0002-task","levelId":"p03-l02","actionId":"p03-l02-s0002","title":"sysname R1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0003-task","levelId":"p03-l02","actionId":"p03-l02-s0003","title":"interface GigabitEthernet0/0/0","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0004-task","levelId":"p03-l02","actionId":"p03-l02-s0004","title":"ip address 10.1.12.1 255.255.255.0","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0005-task","levelId":"p03-l02","actionId":"p03-l02-s0005","title":"interface LoopBack0","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0006-task","levelId":"p03-l02","actionId":"p03-l02-s0006","title":"ip address 1.1.1.1 255.255.255.255","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0007-task","levelId":"p03-l02","actionId":"p03-l02-s0007","title":"system-view","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0008-task","levelId":"p03-l02","actionId":"p03-l02-s0008","title":"sysname R2","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0009-task","levelId":"p03-l02","actionId":"p03-l02-s0009","title":"interface GigabitEthernet0/0/0","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0010-task","levelId":"p03-l02","actionId":"p03-l02-s0010","title":"ip address 10.1.12.2 255.255.255.0","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0011-task","levelId":"p03-l02","actionId":"p03-l02-s0011","title":"interface GigabitEthernet0/0/1","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0012-task","levelId":"p03-l02","actionId":"p03-l02-s0012","title":"ip address 10.1.23.2 255.255.255.0","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0013-task","levelId":"p03-l02","actionId":"p03-l02-s0013","title":"interface LoopBack0","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0014-task","levelId":"p03-l02","actionId":"p03-l02-s0014","title":"ip address 2.2.2.2 255.255.255.255","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0015-task","levelId":"p03-l02","actionId":"p03-l02-s0015","title":"system-view","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0016-task","levelId":"p03-l02","actionId":"p03-l02-s0016","title":"sysname R3","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0017-task","levelId":"p03-l02","actionId":"p03-l02-s0017","title":"interface GigabitEthernet0/0/0","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0018-task","levelId":"p03-l02","actionId":"p03-l02-s0018","title":"ip address 10.1.23.3 255.255.255.0","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0019-task","levelId":"p03-l02","actionId":"p03-l02-s0019","title":"interface LoopBack0","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0020-task","levelId":"p03-l02","actionId":"p03-l02-s0020","title":"ip address 3.3.3.3 255.255.255.255","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0021-task","levelId":"p03-l02","actionId":"p03-l02-s0021","title":"ospf 1 router-id 1.1.1.1","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0022-task","levelId":"p03-l02","actionId":"p03-l02-s0022","title":"area 0","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0023-task","levelId":"p03-l02","actionId":"p03-l02-s0023","title":"network 1.1.1.1 0.0.0.0","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0024-task","levelId":"p03-l02","actionId":"p03-l02-s0024","title":"network 10.1.12.0 0.0.0.255","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0025-task","levelId":"p03-l02","actionId":"p03-l02-s0025","title":"ospf 1 router-id 2.2.2.2","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0026-task","levelId":"p03-l02","actionId":"p03-l02-s0026","title":"area 0","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0027-task","levelId":"p03-l02","actionId":"p03-l02-s0027","title":"network 2.2.2.2 0.0.0.0","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0028-task","levelId":"p03-l02","actionId":"p03-l02-s0028","title":"network 10.1.12.0 0.0.0.255","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0029-task","levelId":"p03-l02","actionId":"p03-l02-s0029","title":"network 10.1.23.0 0.0.0.255","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0030-task","levelId":"p03-l02","actionId":"p03-l02-s0030","title":"ospf 1 router-id 3.3.3.3","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0031-task","levelId":"p03-l02","actionId":"p03-l02-s0031","title":"area 0","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0032-task","levelId":"p03-l02","actionId":"p03-l02-s0032","title":"network 3.3.3.3 0.0.0.0","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0033-task","levelId":"p03-l02","actionId":"p03-l02-s0033","title":"network 10.1.12.0 0.0.0.255","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0034-task","levelId":"p03-l02","actionId":"p03-l02-s0034","title":"display ip routing-table protocol ospf","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0035-task","levelId":"p03-l02","actionId":"p03-l02-s0035","title":"display ip routing-table protocol ospf","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0036-task","levelId":"p03-l02","actionId":"p03-l02-s0036","title":"display ip routing-table protocol ospf","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0037-task","levelId":"p03-l02","actionId":"p03-l02-s0037","title":"display ospf brief","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0038-task","levelId":"p03-l02","actionId":"p03-l02-s0038","title":"display ospf brief","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0039-task","levelId":"p03-l02","actionId":"p03-l02-s0039","title":"display ospf brief","order":39,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0040-task","levelId":"p03-l02","actionId":"p03-l02-s0040","title":"display ospf peer brief","order":40,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0041-task","levelId":"p03-l02","actionId":"p03-l02-s0041","title":"display ospf peer brief","order":41,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l02-s0042-task","levelId":"p03-l02","actionId":"p03-l02-s0042","title":"display ospf peer brief","order":42,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l02-topology-01"}
+{"id":"p03-l03-s0001-task","levelId":"p03-l03","actionId":"p03-l03-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0002-task","levelId":"p03-l03","actionId":"p03-l03-s0002","title":"sysname R1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0003-task","levelId":"p03-l03","actionId":"p03-l03-s0003","title":"interface GigabitEthernet0/0/0","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0004-task","levelId":"p03-l03","actionId":"p03-l03-s0004","title":"ip address 11.1.1.2 255.255.255.0","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0005-task","levelId":"p03-l03","actionId":"p03-l03-s0005","title":"interface GigabitEthernet0/0/1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0006-task","levelId":"p03-l03","actionId":"p03-l03-s0006","title":"ip address 10.1.12.1 255.255.255.0","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0007-task","levelId":"p03-l03","actionId":"p03-l03-s0007","title":"system-view","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0008-task","levelId":"p03-l03","actionId":"p03-l03-s0008","title":"sysname R2","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0009-task","levelId":"p03-l03","actionId":"p03-l03-s0009","title":"interface GigabitEthernet0/0/0","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0010-task","levelId":"p03-l03","actionId":"p03-l03-s0010","title":"ip address 22.2.2.2 255.255.255.0","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0011-task","levelId":"p03-l03","actionId":"p03-l03-s0011","title":"interface GigabitEthernet0/0/1","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0012-task","levelId":"p03-l03","actionId":"p03-l03-s0012","title":"ip address 10.1.12.2 255.255.255.0","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0013-task","levelId":"p03-l03","actionId":"p03-l03-s0013","title":"system-view","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0014-task","levelId":"p03-l03","actionId":"p03-l03-s0014","title":"sysname S1","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0015-task","levelId":"p03-l03","actionId":"p03-l03-s0015","title":"vlan batch 10 20 30","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0016-task","levelId":"p03-l03","actionId":"p03-l03-s0016","title":"interface GigabitEthernet0/0/1","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0017-task","levelId":"p03-l03","actionId":"p03-l03-s0017","title":"port link-type access","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0018-task","levelId":"p03-l03","actionId":"p03-l03-s0018","title":"port default vlan 10","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0019-task","levelId":"p03-l03","actionId":"p03-l03-s0019","title":"interface GigabitEthernet0/0/2","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0020-task","levelId":"p03-l03","actionId":"p03-l03-s0020","title":"port link-type access","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0021-task","levelId":"p03-l03","actionId":"p03-l03-s0021","title":"port default vlan 20","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0022-task","levelId":"p03-l03","actionId":"p03-l03-s0022","title":"interface GigabitEthernet0/0/3","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0023-task","levelId":"p03-l03","actionId":"p03-l03-s0023","title":"port link-type access","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0024-task","levelId":"p03-l03","actionId":"p03-l03-s0024","title":"port default vlan 30","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0025-task","levelId":"p03-l03","actionId":"p03-l03-s0025","title":"system-view","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0026-task","levelId":"p03-l03","actionId":"p03-l03-s0026","title":"sysname S2","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0027-task","levelId":"p03-l03","actionId":"p03-l03-s0027","title":"vlan batch 10 20","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0028-task","levelId":"p03-l03","actionId":"p03-l03-s0028","title":"interface GigabitEthernet0/0/1","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0029-task","levelId":"p03-l03","actionId":"p03-l03-s0029","title":"port link-type access","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0030-task","levelId":"p03-l03","actionId":"p03-l03-s0030","title":"port default vlan 10","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0031-task","levelId":"p03-l03","actionId":"p03-l03-s0031","title":"interface GigabitEthernet0/0/2","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0032-task","levelId":"p03-l03","actionId":"p03-l03-s0032","title":"port link-type access","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0033-task","levelId":"p03-l03","actionId":"p03-l03-s0033","title":"port default vlan 20","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0034-task","levelId":"p03-l03","actionId":"p03-l03-s0034","title":"int Vlanif 10","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0035-task","levelId":"p03-l03","actionId":"p03-l03-s0035","title":"ip address 11.1.1.1 255.255.255.0","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0036-task","levelId":"p03-l03","actionId":"p03-l03-s0036","title":"int Vlanif 20","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0037-task","levelId":"p03-l03","actionId":"p03-l03-s0037","title":"ip address 192.168.1.254 255.255.255.0","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0038-task","levelId":"p03-l03","actionId":"p03-l03-s0038","title":"int Vlanif 30","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0039-task","levelId":"p03-l03","actionId":"p03-l03-s0039","title":"ip address 192.168.2.254 255.255.255.0","order":39,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0040-task","levelId":"p03-l03","actionId":"p03-l03-s0040","title":"int Vlanif 10","order":40,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0041-task","levelId":"p03-l03","actionId":"p03-l03-s0041","title":"ip address 22.2.2.1 24","order":41,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0042-task","levelId":"p03-l03","actionId":"p03-l03-s0042","title":"int Vlanif 20","order":42,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0043-task","levelId":"p03-l03","actionId":"p03-l03-s0043","title":"ip address 192.168.3.254 24","order":43,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0044-task","levelId":"p03-l03","actionId":"p03-l03-s0044","title":"ospf 1","order":44,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0045-task","levelId":"p03-l03","actionId":"p03-l03-s0045","title":"area 0","order":45,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0046-task","levelId":"p03-l03","actionId":"p03-l03-s0046","title":"network 10.1.12.0 0.0.0.255","order":46,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0047-task","levelId":"p03-l03","actionId":"p03-l03-s0047","title":"ospf 1","order":47,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0048-task","levelId":"p03-l03","actionId":"p03-l03-s0048","title":"area 0","order":48,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0049-task","levelId":"p03-l03","actionId":"p03-l03-s0049","title":"network 10.1.12.0 0.0.0.255","order":49,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0050-task","levelId":"p03-l03","actionId":"p03-l03-s0050","title":"ip route-static 192.168.3.0 255.255.255.0 11.1.1.2","order":50,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0051-task","levelId":"p03-l03","actionId":"p03-l03-s0051","title":"ip route-static 192.168.1.0 255.255.255.0 22.2.2.2","order":51,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0052-task","levelId":"p03-l03","actionId":"p03-l03-s0052","title":"ip route-static 192.168.2.0 255.255.255.0 22.2.2.2","order":52,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0053-task","levelId":"p03-l03","actionId":"p03-l03-s0053","title":"ip route-static 192.168.1.0 255.255.255.0 11.1.1.1","order":53,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0054-task","levelId":"p03-l03","actionId":"p03-l03-s0054","title":"ip route-static 192.168.2.0 255.255.255.0 11.1.1.1","order":54,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0055-task","levelId":"p03-l03","actionId":"p03-l03-s0055","title":"ip route-static 192.168.3.0 255.255.255.0 22.2.2.1","order":55,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0056-task","levelId":"p03-l03","actionId":"p03-l03-s0056","title":"ospf 1","order":56,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0057-task","levelId":"p03-l03","actionId":"p03-l03-s0057","title":"area 0","order":57,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0058-task","levelId":"p03-l03","actionId":"p03-l03-s0058","title":"import-route static","order":58,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0059-task","levelId":"p03-l03","actionId":"p03-l03-s0059","title":"ospf 1","order":59,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0060-task","levelId":"p03-l03","actionId":"p03-l03-s0060","title":"area 0","order":60,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0061-task","levelId":"p03-l03","actionId":"p03-l03-s0061","title":"import-route static","order":61,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l03-s0062-task","levelId":"p03-l03","actionId":"p03-l03-s0062","title":"display ip routing-table","order":62,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l03-topology-01"}
+{"id":"p03-l04-s0001-task","levelId":"p03-l04","actionId":"p03-l04-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0002-task","levelId":"p03-l04","actionId":"p03-l04-s0002","title":"sysname S1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0003-task","levelId":"p03-l04","actionId":"p03-l04-s0003","title":"vlan batch 10 20 30 40","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0004-task","levelId":"p03-l04","actionId":"p03-l04-s0004","title":"port link-type access","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0005-task","levelId":"p03-l04","actionId":"p03-l04-s0005","title":"port default vlan 10","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0006-task","levelId":"p03-l04","actionId":"p03-l04-s0006","title":"interface e0/0/2","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0007-task","levelId":"p03-l04","actionId":"p03-l04-s0007","title":"port link-type access","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0008-task","levelId":"p03-l04","actionId":"p03-l04-s0008","title":"port default vlan 20","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0009-task","levelId":"p03-l04","actionId":"p03-l04-s0009","title":"interface e0/0/3","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0010-task","levelId":"p03-l04","actionId":"p03-l04-s0010","title":"port link-type access","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0011-task","levelId":"p03-l04","actionId":"p03-l04-s0011","title":"port default vlan 30","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0012-task","levelId":"p03-l04","actionId":"p03-l04-s0012","title":"interface e0/0/3","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0013-task","levelId":"p03-l04","actionId":"p03-l04-s0013","title":"port link-type access","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0014-task","levelId":"p03-l04","actionId":"p03-l04-s0014","title":"port default vlan 30","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0015-task","levelId":"p03-l04","actionId":"p03-l04-s0015","title":"interface g0/0/1","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0016-task","levelId":"p03-l04","actionId":"p03-l04-s0016","title":"port link-type access","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0017-task","levelId":"p03-l04","actionId":"p03-l04-s0017","title":"port default vlan 40","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0018-task","levelId":"p03-l04","actionId":"p03-l04-s0018","title":"interface vlanif 10","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0019-task","levelId":"p03-l04","actionId":"p03-l04-s0019","title":"ip address 192.168.1.254 24","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0020-task","levelId":"p03-l04","actionId":"p03-l04-s0020","title":"interface vlanif 20","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0021-task","levelId":"p03-l04","actionId":"p03-l04-s0021","title":"ip address 192.168.2.254 24","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0022-task","levelId":"p03-l04","actionId":"p03-l04-s0022","title":"interface vlanif 30","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0023-task","levelId":"p03-l04","actionId":"p03-l04-s0023","title":"ip address 192.168.3.254 24","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0024-task","levelId":"p03-l04","actionId":"p03-l04-s0024","title":"interface vlanif 40","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0025-task","levelId":"p03-l04","actionId":"p03-l04-s0025","title":"ip address10.1.12.1 24","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0026-task","levelId":"p03-l04","actionId":"p03-l04-s0026","title":"ip route-static 202.16.1.0 24 10.1.12.2","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0027-task","levelId":"p03-l04","actionId":"p03-l04-s0027","title":"system-view","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0028-task","levelId":"p03-l04","actionId":"p03-l04-s0028","title":"sysname R1","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0029-task","levelId":"p03-l04","actionId":"p03-l04-s0029","title":"undo info-center enable","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0030-task","levelId":"p03-l04","actionId":"p03-l04-s0030","title":"interface GigabitEthernet 0/0/1","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0031-task","levelId":"p03-l04","actionId":"p03-l04-s0031","title":"ip address 10.1.1.2 24","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0032-task","levelId":"p03-l04","actionId":"p03-l04-s0032","title":"interface GigabitEthernet 0/0/0","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0033-task","levelId":"p03-l04","actionId":"p03-l04-s0033","title":"ip add 172.16.1.254 24","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0034-task","levelId":"p03-l04","actionId":"p03-l04-s0034","title":"ip route-static 192.168.0.0 16 10.1.12.1","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0035-task","levelId":"p03-l04","actionId":"p03-l04-s0035","title":"undo acl 2000","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0036-task","levelId":"p03-l04","actionId":"p03-l04-s0036","title":"acl 3000","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0037-task","levelId":"p03-l04","actionId":"p03-l04-s0037","title":"rule deny ip source 192.168.101.0 0.0.0.255 destination any","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0038-task","levelId":"p03-l04","actionId":"p03-l04-s0038","title":"rule permit tcp source 192.168.2.0 0.0.0.255 destination any destination-port eq www","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0039-task","levelId":"p03-l04","actionId":"p03-l04-s0039","title":"rule permit ip source 192.168.3.0 0.0.0.255 destination any","order":39,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0040-task","levelId":"p03-l04","actionId":"p03-l04-s0040","title":"rule deny ip","order":40,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0041-task","levelId":"p03-l04","actionId":"p03-l04-s0041","title":"nat address-group 1 202.16.1.11 202.16.1.20","order":41,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0042-task","levelId":"p03-l04","actionId":"p03-l04-s0042","title":"interface GigabitEthernet 0/0/0","order":42,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p03-l04-s0043-task","levelId":"p03-l04","actionId":"p03-l04-s0043","title":"nat outbound 3000 address-group 1","order":43,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p03-l04-topology-01"}
+{"id":"p05-l01-s0001-task","levelId":"p05-l01","actionId":"p05-l01-s0001","title":"vlan batch 10 20 100","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0002-task","levelId":"p05-l01","actionId":"p05-l01-s0002","title":"interface Eth-Trunk0","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0003-task","levelId":"p05-l01","actionId":"p05-l01-s0003","title":"port link-type trunk","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0004-task","levelId":"p05-l01","actionId":"p05-l01-s0004","title":"port trunk allow-pass vlan all","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0005-task","levelId":"p05-l01","actionId":"p05-l01-s0005","title":"interface GigabitEthernet0/0/1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0006-task","levelId":"p05-l01","actionId":"p05-l01-s0006","title":"eth-trunk 0","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0007-task","levelId":"p05-l01","actionId":"p05-l01-s0007","title":"interface GigabitEthernet0/0/2","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0008-task","levelId":"p05-l01","actionId":"p05-l01-s0008","title":"eth-trunk 0","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0009-task","levelId":"p05-l01","actionId":"p05-l01-s0009","title":"interface GigabitEthernet0/0/3","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0010-task","levelId":"p05-l01","actionId":"p05-l01-s0010","title":"port link-type trunk","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0011-task","levelId":"p05-l01","actionId":"p05-l01-s0011","title":"port trunk allow-pass vlan all","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0012-task","levelId":"p05-l01","actionId":"p05-l01-s0012","title":"interface GigabitEthernet0/0/4","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0013-task","levelId":"p05-l01","actionId":"p05-l01-s0013","title":"port link-type trunk","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0014-task","levelId":"p05-l01","actionId":"p05-l01-s0014","title":"port trunk allow-pass vlan all","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0015-task","levelId":"p05-l01","actionId":"p05-l01-s0015","title":"interface Vlanif10","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0016-task","levelId":"p05-l01","actionId":"p05-l01-s0016","title":"ip address 192.168.1.254 255.255.255.0","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0017-task","levelId":"p05-l01","actionId":"p05-l01-s0017","title":"interface Vlanif20","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0018-task","levelId":"p05-l01","actionId":"p05-l01-s0018","title":"ip address 192.168.2.254 255.255.255.0","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0019-task","levelId":"p05-l01","actionId":"p05-l01-s0019","title":"interface Vlanif100","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0020-task","levelId":"p05-l01","actionId":"p05-l01-s0020","title":"ip address 192.168.100.254 255.255.255.0","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0021-task","levelId":"p05-l01","actionId":"p05-l01-s0021","title":"vlan batch 10 20 100","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0022-task","levelId":"p05-l01","actionId":"p05-l01-s0022","title":"interface Eth-Trunk0","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0023-task","levelId":"p05-l01","actionId":"p05-l01-s0023","title":"port link-type trunk","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0024-task","levelId":"p05-l01","actionId":"p05-l01-s0024","title":"port trunk allow-pass vlan all","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0025-task","levelId":"p05-l01","actionId":"p05-l01-s0025","title":"interface GigabitEthernet0/0/1","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0026-task","levelId":"p05-l01","actionId":"p05-l01-s0026","title":"eth-trunk 0","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0027-task","levelId":"p05-l01","actionId":"p05-l01-s0027","title":"interface GigabitEthernet0/0/2","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0028-task","levelId":"p05-l01","actionId":"p05-l01-s0028","title":"eth-trunk 0","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0029-task","levelId":"p05-l01","actionId":"p05-l01-s0029","title":"interface Ethernet0/0/1","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0030-task","levelId":"p05-l01","actionId":"p05-l01-s0030","title":"port link-type access","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0031-task","levelId":"p05-l01","actionId":"p05-l01-s0031","title":"port default vlan 100","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0032-task","levelId":"p05-l01","actionId":"p05-l01-s0032","title":"dis eth-trunk 0","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l01-s0033-task","levelId":"p05-l01","actionId":"p05-l01-s0033","title":"dis int eth-trunk 0","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l01-topology-01"}
+{"id":"p05-l02-s0001-task","levelId":"p05-l02","actionId":"p05-l02-s0001","title":"stp enable","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0002-task","levelId":"p05-l02","actionId":"p05-l02-s0002","title":"stp mode mstp","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0003-task","levelId":"p05-l02","actionId":"p05-l02-s0003","title":"stp region-configuration","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0004-task","levelId":"p05-l02","actionId":"p05-l02-s0004","title":"region-name hcip","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0005-task","levelId":"p05-l02","actionId":"p05-l02-s0005","title":"revision-level 1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0006-task","levelId":"p05-l02","actionId":"p05-l02-s0006","title":"instance 1 vlan 10 to 19","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0007-task","levelId":"p05-l02","actionId":"p05-l02-s0007","title":"instance 2 vlan 20 to 29","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0008-task","levelId":"p05-l02","actionId":"p05-l02-s0008","title":"active region-configuration","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0009-task","levelId":"p05-l02","actionId":"p05-l02-s0009","title":"quit","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0010-task","levelId":"p05-l02","actionId":"p05-l02-s0010","title":"stp instance 1 root primary","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0011-task","levelId":"p05-l02","actionId":"p05-l02-s0011","title":"stp instance 2 root secondary","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0012-task","levelId":"p05-l02","actionId":"p05-l02-s0012","title":"stp enable","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0013-task","levelId":"p05-l02","actionId":"p05-l02-s0013","title":"stp mode mstp","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0014-task","levelId":"p05-l02","actionId":"p05-l02-s0014","title":"stp region-configuration","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0015-task","levelId":"p05-l02","actionId":"p05-l02-s0015","title":"region-name hcip","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0016-task","levelId":"p05-l02","actionId":"p05-l02-s0016","title":"revision-level 1","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0017-task","levelId":"p05-l02","actionId":"p05-l02-s0017","title":"instance 1 vlan 10 to 19","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0018-task","levelId":"p05-l02","actionId":"p05-l02-s0018","title":"instance 2 vlan 20 to 29","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0019-task","levelId":"p05-l02","actionId":"p05-l02-s0019","title":"active region-configuration","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0020-task","levelId":"p05-l02","actionId":"p05-l02-s0020","title":"quit","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0021-task","levelId":"p05-l02","actionId":"p05-l02-s0021","title":"stp instance 1 root secondary","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0022-task","levelId":"p05-l02","actionId":"p05-l02-s0022","title":"stp instance 2 root primary","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0023-task","levelId":"p05-l02","actionId":"p05-l02-s0023","title":"stp enable","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0024-task","levelId":"p05-l02","actionId":"p05-l02-s0024","title":"stp mode mstp","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0025-task","levelId":"p05-l02","actionId":"p05-l02-s0025","title":"stp region-configuration","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0026-task","levelId":"p05-l02","actionId":"p05-l02-s0026","title":"region-name hcip","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0027-task","levelId":"p05-l02","actionId":"p05-l02-s0027","title":"revision-level 1","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0028-task","levelId":"p05-l02","actionId":"p05-l02-s0028","title":"instance 1 vlan 10 to 19","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0029-task","levelId":"p05-l02","actionId":"p05-l02-s0029","title":"instance 2 vlan 20 to 29","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0030-task","levelId":"p05-l02","actionId":"p05-l02-s0030","title":"active region-configuration","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0031-task","levelId":"p05-l02","actionId":"p05-l02-s0031","title":"quit","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0032-task","levelId":"p05-l02","actionId":"p05-l02-s0032","title":"int g0/0/4","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0033-task","levelId":"p05-l02","actionId":"p05-l02-s0033","title":"stp edged-port enable","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0034-task","levelId":"p05-l02","actionId":"p05-l02-s0034","title":"display stp instance 1 brief","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0035-task","levelId":"p05-l02","actionId":"p05-l02-s0035","title":"display stp instance 1 brief","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0036-task","levelId":"p05-l02","actionId":"p05-l02-s0036","title":"dis stp instance 1 brief","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0037-task","levelId":"p05-l02","actionId":"p05-l02-s0037","title":"dis stp instance 1 brief","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0038-task","levelId":"p05-l02","actionId":"p05-l02-s0038","title":"dis stp instance 2 brief","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0039-task","levelId":"p05-l02","actionId":"p05-l02-s0039","title":"dis stp instance 2 brief","order":39,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0040-task","levelId":"p05-l02","actionId":"p05-l02-s0040","title":"dis stp instance 2 brief","order":40,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l02-s0041-task","levelId":"p05-l02","actionId":"p05-l02-s0041","title":"dis stp instance 2 brief","order":41,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l02-topology-01"}
+{"id":"p05-l03-s0001-task","levelId":"p05-l03","actionId":"p05-l03-s0001","title":"int vlanif 10","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0002-task","levelId":"p05-l03","actionId":"p05-l03-s0002","title":"ip addr 192.168.1.253 24","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0003-task","levelId":"p05-l03","actionId":"p05-l03-s0003","title":"vrrp vrid 10 virtual-ip 192.168.1.254","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0004-task","levelId":"p05-l03","actionId":"p05-l03-s0004","title":"vrrp vrid 10 priority 120","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0005-task","levelId":"p05-l03","actionId":"p05-l03-s0005","title":"vrrp vrid 10 preempt-mode timer delay 20","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0006-task","levelId":"p05-l03","actionId":"p05-l03-s0006","title":"int vlanif 20","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0007-task","levelId":"p05-l03","actionId":"p05-l03-s0007","title":"ip addr 192.168.2.253 24","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0008-task","levelId":"p05-l03","actionId":"p05-l03-s0008","title":"vrrp vrid 20 virtual-ip 192.168.2.254","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0009-task","levelId":"p05-l03","actionId":"p05-l03-s0009","title":"int vlanif 20","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0010-task","levelId":"p05-l03","actionId":"p05-l03-s0010","title":"ip addr 192.168.2.252 24","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0011-task","levelId":"p05-l03","actionId":"p05-l03-s0011","title":"vrrp vrid 20 virtual-ip 192.168.2.254","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0012-task","levelId":"p05-l03","actionId":"p05-l03-s0012","title":"vrrp vrid 20 priority 120","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0013-task","levelId":"p05-l03","actionId":"p05-l03-s0013","title":"vrrp vrid 20 preempt-mode timer delay 20","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0014-task","levelId":"p05-l03","actionId":"p05-l03-s0014","title":"int vlanif 10","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0015-task","levelId":"p05-l03","actionId":"p05-l03-s0015","title":"ip addr 192.168.1.252 24","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0016-task","levelId":"p05-l03","actionId":"p05-l03-s0016","title":"vrrp vrid 10 virtual-ip 192.168.1.254","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0017-task","levelId":"p05-l03","actionId":"p05-l03-s0017","title":"dis vrrp","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l03-s0018-task","levelId":"p05-l03","actionId":"p05-l03-s0018","title":"dis vrrp brief","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l03-topology-01"}
+{"id":"p05-l04-s0001-task","levelId":"p05-l04","actionId":"p05-l04-s0001","title":"int vlanif10","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p05-l04-s0002-task","levelId":"p05-l04","actionId":"p05-l04-s0002","title":"vrrp vrid 10 track interface g0/0/5 reduced 120","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p05-l04-s0003-task","levelId":"p05-l04","actionId":"p05-l04-s0003","title":"quit","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p05-l04-s0004-task","levelId":"p05-l04","actionId":"p05-l04-s0004","title":"int vlanif20","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p05-l04-s0005-task","levelId":"p05-l04","actionId":"p05-l04-s0005","title":"vrrp vrid 20 track interface g0/0/5 reduced 120","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p05-l04-s0006-task","levelId":"p05-l04","actionId":"p05-l04-s0006","title":"quit","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p05-l04-topology-01"}
+{"id":"p06-l01-s0001-task","levelId":"p06-l01","actionId":"p06-l01-s0001","title":"display mac-address","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0002-task","levelId":"p06-l01","actionId":"p06-l01-s0002","title":"interface ethernet0/0/1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0003-task","levelId":"p06-l01","actionId":"p06-l01-s0003","title":"port-security enable","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0004-task","levelId":"p06-l01","actionId":"p06-l01-s0004","title":"port-security max-mac-num 1","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0005-task","levelId":"p06-l01","actionId":"p06-l01-s0005","title":"port-security protect-action shutdown","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0006-task","levelId":"p06-l01","actionId":"p06-l01-s0006","title":"interface ethernet0/0/2","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0007-task","levelId":"p06-l01","actionId":"p06-l01-s0007","title":"port-security enable","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0008-task","levelId":"p06-l01","actionId":"p06-l01-s0008","title":"port-security max-mac-num 1","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0009-task","levelId":"p06-l01","actionId":"p06-l01-s0009","title":"port-security mac-address sticky","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0010-task","levelId":"p06-l01","actionId":"p06-l01-s0010","title":"port-security protect-action shutdown","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l01-s0011-task","levelId":"p06-l01","actionId":"p06-l01-s0011","title":"dis mac-address","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l01-topology-01"}
+{"id":"p06-l02-s0001-task","levelId":"p06-l02","actionId":"p06-l02-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0002-task","levelId":"p06-l02","actionId":"p06-l02-s0002","title":"sysname S1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0003-task","levelId":"p06-l02","actionId":"p06-l02-s0003","title":"vlan batch 10 20 30 40","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0004-task","levelId":"p06-l02","actionId":"p06-l02-s0004","title":"interface e0/0/1","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0005-task","levelId":"p06-l02","actionId":"p06-l02-s0005","title":"port link-type access","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0006-task","levelId":"p06-l02","actionId":"p06-l02-s0006","title":"port default vlan 10","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0007-task","levelId":"p06-l02","actionId":"p06-l02-s0007","title":"interface e0/0/2","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0008-task","levelId":"p06-l02","actionId":"p06-l02-s0008","title":"pport link-type access","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0009-task","levelId":"p06-l02","actionId":"p06-l02-s0009","title":"port default vlan 20","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0010-task","levelId":"p06-l02","actionId":"p06-l02-s0010","title":"interface e0/0/3","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0011-task","levelId":"p06-l02","actionId":"p06-l02-s0011","title":"port link-type access","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0012-task","levelId":"p06-l02","actionId":"p06-l02-s0012","title":"port default vlan 30","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0013-task","levelId":"p06-l02","actionId":"p06-l02-s0013","title":"interface g0/0/1","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0014-task","levelId":"p06-l02","actionId":"p06-l02-s0014","title":"port link-type access","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0015-task","levelId":"p06-l02","actionId":"p06-l02-s0015","title":"port default vlan 40","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0016-task","levelId":"p06-l02","actionId":"p06-l02-s0016","title":"interface vlanif 10","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0017-task","levelId":"p06-l02","actionId":"p06-l02-s0017","title":"ip address 192.168.1.254 24","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0018-task","levelId":"p06-l02","actionId":"p06-l02-s0018","title":"interface vlanif 20","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0019-task","levelId":"p06-l02","actionId":"p06-l02-s0019","title":"ip address 192.168.2.254 24","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0020-task","levelId":"p06-l02","actionId":"p06-l02-s0020","title":"interface vlanif 30","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0021-task","levelId":"p06-l02","actionId":"p06-l02-s0021","title":"ip address 192.168.3.254 24","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0022-task","levelId":"p06-l02","actionId":"p06-l02-s0022","title":"interface vlanif 40","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0023-task","levelId":"p06-l02","actionId":"p06-l02-s0023","title":"ip address10.1.12.1 24","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0024-task","levelId":"p06-l02","actionId":"p06-l02-s0024","title":"ip route-static 202.16.1.0 24 10.1.12.2","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0025-task","levelId":"p06-l02","actionId":"p06-l02-s0025","title":"system-view","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0026-task","levelId":"p06-l02","actionId":"p06-l02-s0026","title":"sysname R1","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0027-task","levelId":"p06-l02","actionId":"p06-l02-s0027","title":"undo info-center enable","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0028-task","levelId":"p06-l02","actionId":"p06-l02-s0028","title":"interface GigabitEthernet 0/0/1","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0029-task","levelId":"p06-l02","actionId":"p06-l02-s0029","title":"ip address 10.1.12.2 24","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0030-task","levelId":"p06-l02","actionId":"p06-l02-s0030","title":"interface GigabitEthernet 0/0/0","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0031-task","levelId":"p06-l02","actionId":"p06-l02-s0031","title":"ip address 202.16.1.254 24","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0032-task","levelId":"p06-l02","actionId":"p06-l02-s0032","title":"ip route-static 192.168.0.0 16 10.1.12.1","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0033-task","levelId":"p06-l02","actionId":"p06-l02-s0033","title":"acl 2000","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0034-task","levelId":"p06-l02","actionId":"p06-l02-s0034","title":"rule deny source 192.168.1.0 0.0.0.255","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0035-task","levelId":"p06-l02","actionId":"p06-l02-s0035","title":"rule deny source 192.168.2.0 0.0.0.255","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0036-task","levelId":"p06-l02","actionId":"p06-l02-s0036","title":"rule permit","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0037-task","levelId":"p06-l02","actionId":"p06-l02-s0037","title":"interface GigabitEthernet 0/0/0","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l02-s0038-task","levelId":"p06-l02","actionId":"p06-l02-s0038","title":"traffic-filter outbound acl 2000","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l02-topology-01"}
+{"id":"p06-l03-s0001-task","levelId":"p06-l03","actionId":"p06-l03-s0001","title":"system-view","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0002-task","levelId":"p06-l03","actionId":"p06-l03-s0002","title":"sysname S1","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0003-task","levelId":"p06-l03","actionId":"p06-l03-s0003","title":"vlan batch 10 20 30 40","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0004-task","levelId":"p06-l03","actionId":"p06-l03-s0004","title":"port link-type access","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0005-task","levelId":"p06-l03","actionId":"p06-l03-s0005","title":"port default vlan 10","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0006-task","levelId":"p06-l03","actionId":"p06-l03-s0006","title":"interface e0/0/2","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0007-task","levelId":"p06-l03","actionId":"p06-l03-s0007","title":"port link-type access","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0008-task","levelId":"p06-l03","actionId":"p06-l03-s0008","title":"port default vlan 20","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0009-task","levelId":"p06-l03","actionId":"p06-l03-s0009","title":"interface e0/0/3","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0010-task","levelId":"p06-l03","actionId":"p06-l03-s0010","title":"port link-type access","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0011-task","levelId":"p06-l03","actionId":"p06-l03-s0011","title":"port default vlan 30","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0012-task","levelId":"p06-l03","actionId":"p06-l03-s0012","title":"interface e0/0/3","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0013-task","levelId":"p06-l03","actionId":"p06-l03-s0013","title":"port link-type access","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0014-task","levelId":"p06-l03","actionId":"p06-l03-s0014","title":"port default vlan 30","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0015-task","levelId":"p06-l03","actionId":"p06-l03-s0015","title":"interface g0/0/1","order":15,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0016-task","levelId":"p06-l03","actionId":"p06-l03-s0016","title":"port link-type access","order":16,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0017-task","levelId":"p06-l03","actionId":"p06-l03-s0017","title":"port default vlan 40","order":17,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0018-task","levelId":"p06-l03","actionId":"p06-l03-s0018","title":"interface vlanif 10","order":18,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0019-task","levelId":"p06-l03","actionId":"p06-l03-s0019","title":"ip address 192.168.1.254 24","order":19,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0020-task","levelId":"p06-l03","actionId":"p06-l03-s0020","title":"interface vlanif 20","order":20,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0021-task","levelId":"p06-l03","actionId":"p06-l03-s0021","title":"ip address 192.168.2.254 24","order":21,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0022-task","levelId":"p06-l03","actionId":"p06-l03-s0022","title":"interface vlanif 30","order":22,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0023-task","levelId":"p06-l03","actionId":"p06-l03-s0023","title":"ip address 192.168.3.254 24","order":23,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0024-task","levelId":"p06-l03","actionId":"p06-l03-s0024","title":"interface vlanif 40","order":24,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0025-task","levelId":"p06-l03","actionId":"p06-l03-s0025","title":"ip address10.1.12.1 24","order":25,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0026-task","levelId":"p06-l03","actionId":"p06-l03-s0026","title":"ip route-static 192.168.4.0 24 10.1.12.2","order":26,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0027-task","levelId":"p06-l03","actionId":"p06-l03-s0027","title":"system-view","order":27,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0028-task","levelId":"p06-l03","actionId":"p06-l03-s0028","title":"sysname R1","order":28,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0029-task","levelId":"p06-l03","actionId":"p06-l03-s0029","title":"undo info-center enable","order":29,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0030-task","levelId":"p06-l03","actionId":"p06-l03-s0030","title":"interface GigabitEthernet 0/0/1","order":30,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0031-task","levelId":"p06-l03","actionId":"p06-l03-s0031","title":"ip address 10.1.12.2 24","order":31,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0032-task","levelId":"p06-l03","actionId":"p06-l03-s0032","title":"interface GigabitEthernet 0/0/0","order":32,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0033-task","levelId":"p06-l03","actionId":"p06-l03-s0033","title":"ip add 192.168.4.254 24","order":33,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0034-task","levelId":"p06-l03","actionId":"p06-l03-s0034","title":"ip route-static 192.168.1.0 16 10.1.12.1","order":34,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0035-task","levelId":"p06-l03","actionId":"p06-l03-s0035","title":"undo acl 2000","order":35,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0036-task","levelId":"p06-l03","actionId":"p06-l03-s0036","title":"acl 3000","order":36,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0037-task","levelId":"p06-l03","actionId":"p06-l03-s0037","title":"rule deny ip source 192.168.1.0 0.0.0.255 destination any","order":37,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0038-task","levelId":"p06-l03","actionId":"p06-l03-s0038","title":"rule permit tcp source 192.168.2.0 0.0.0.255 destination any destination-port eq www","order":38,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0039-task","levelId":"p06-l03","actionId":"p06-l03-s0039","title":"rule permit ip source 192.168.3.0 0.0.0.255 destination any","order":39,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0040-task","levelId":"p06-l03","actionId":"p06-l03-s0040","title":"rule deny ip","order":40,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0041-task","levelId":"p06-l03","actionId":"p06-l03-s0041","title":"interface GigabitEthernet 0/0/1","order":41,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p06-l03-s0042-task","levelId":"p06-l03","actionId":"p06-l03-s0042","title":"traffic-filter inbound acl 3000","order":42,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p06-l03-topology-01"}
+{"id":"p07-l03-s0001-task","levelId":"p07-l03","actionId":"p07-l03-s0001","title":"acl 2000","order":1,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0002-task","levelId":"p07-l03","actionId":"p07-l03-s0002","title":"rule 10 deny source 192.168.1.0 0.0.0.255","order":2,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0003-task","levelId":"p07-l03","actionId":"p07-l03-s0003","title":"rule 15 deny source 192.168.2.0 0.0.0.255","order":3,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0004-task","levelId":"p07-l03","actionId":"p07-l03-s0004","title":"rule 20 deny source 192.168.4.0 0.0.0.255","order":4,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0005-task","levelId":"p07-l03","actionId":"p07-l03-s0005","title":"int g0/0/1","order":5,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0006-task","levelId":"p07-l03","actionId":"p07-l03-s0006","title":"packet-filter inbound acl 2000","order":6,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0007-task","levelId":"p07-l03","actionId":"p07-l03-s0007","title":"acl 3000","order":7,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0008-task","levelId":"p07-l03","actionId":"p07-l03-s0008","title":"rule 5 permit ip source 192.168.3.0 0.0.0.255 destination any","order":8,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0009-task","levelId":"p07-l03","actionId":"p07-l03-s0009","title":"rule 10 permit tcp source 192.168.3.0 0.0.0.255 destination any","order":9,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0010-task","levelId":"p07-l03","actionId":"p07-l03-s0010","title":"int g0/0/1","order":10,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0011-task","levelId":"p07-l03","actionId":"p07-l03-s0011","title":"packet-filter inbound acl 3000","order":11,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0012-task","levelId":"p07-l03","actionId":"p07-l03-s0012","title":"int g0/0/1","order":12,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0013-task","levelId":"p07-l03","actionId":"p07-l03-s0013","title":"packet-filter inbound acl 2000","order":13,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}
+{"id":"p07-l03-s0014-task","levelId":"p07-l03","actionId":"p07-l03-s0014","title":"packet-filter inbound acl 3000","order":14,"prerequisiteIds":[],"status":"unreviewed","topologyId":"p07-l03-topology-01"}

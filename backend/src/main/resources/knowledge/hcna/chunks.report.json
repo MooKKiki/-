@@ -1,0 +1,29 @@
+{
+  "chunkerVersion": "semantic-section-v3",
+  "chunkCount": 3325,
+  "meanLength": 219.5,
+  "maxLength": 1443,
+  "distribution": {
+    "under40": 22,
+    "b40to100": 855,
+    "b100to300": 1751,
+    "b300to500": 362,
+    "over500": 335
+  },
+  "types": {
+    "concept": 2012,
+    "configuration": 1046,
+    "output_sample": 206,
+    "table": 61
+  },
+  "reviewStatus": {
+    "unreviewed": 3325
+  },
+  "commands": 1147,
+  "embedding": {
+    "provider": "text-embedding-v4",
+    "model": "text-embedding-v4",
+    "dimension": 1024,
+    "templateVersion": "retrieval-v2"
+  }
+}

@@ -28,19 +28,17 @@ class SimulationRetrieverTest {
         assertThat(retriever.defaultFocusDevice("no-such-level")).isEmpty();
     }
 
-    /** 教材里真实存在的配置命令应召回该关卡内的证据块。 */
-    @Test void realCommandRetrievesScopedVerifiedEvidence() {
+    /** 教材里真实存在的配置命令应召回证据块，且不再按当前关卡裁剪。 */
+    @Test void realCommandRetrievesEvidenceWithoutLevelScope() {
         var ev = retriever.retrieve("p03-l01", "R1", initial(), "ip address 10.1.12.1 255.255.255.0");
         assertThat(ev).isNotEmpty();
         assertThat(ev.size()).isLessThanOrEqualTo(4);
         for (var e : ev) {
-            assertThat(e.id()).startsWith("p03-l01");
             assertThat(e.content()).isNotBlank();
             assertThat(e.type()).isNotBlank();
             assertThat(e.reviewStatus()).isNotBlank();
         }
-        // p03-l01 的该命令块为 verified 配置，应排在前列
-        assertThat(ev.getFirst().reviewStatus()).isEqualTo("verified");
+        assertThat(ev).anyMatch(e -> e.id().startsWith("p03-l01"));
     }
 
     @Test void respectsTopKAndCharBudget() {
@@ -50,19 +48,17 @@ class SimulationRetrieverTest {
         assertThat(total).isLessThanOrEqualTo(1500 + 200); // 预算含截断标注的少量溢出
     }
 
-    /** 语料中不存在的乱码命令不应产生噪声注入。 */
+    /** 语料中不存在的乱码命令不应产生 BM25 噪声注入（向量路关闭时验证）。 */
     @Test void irrelevantQueryProducesNoEvidence() {
-        assertThat(retriever.retrieve("p03-l01", "R1", initial(), "qqzzxy wxyz banana42")).isEmpty();
+        var lexical = new SimulationRetriever(catalog, false, 3, 700);
+        assertThat(lexical.retrieve("p03-l01", "R1", initial(), "qqzzxy wxyz banana42")).isEmpty();
     }
 
-    /** 检索作用域限定在绑定关卡内，不会跨关卡召回。 */
-    @Test void neverLeaksAcrossLevels() {
-        List<String> levels = List.of("p01-l01", "p03-l01", "p06-l02");
-        for (String lv : levels) {
-            var ev = retriever.retrieve(lv, retriever.defaultFocusDevice(lv), initial(), "system-view");
-            assertThat(ev.stream().map(SimulationRetriever.Evidence::id).filter(id -> !id.startsWith(lv)).toList())
-                .as("evidence from level " + lv + " must stay in scope").isEmpty();
-        }
+    /** 检索不再按关卡预过滤：用无关关卡 id 也能召回其他关卡的证据。 */
+    @Test void fullTextSearchIgnoresLevelScope() {
+        var ev = retriever.retrieve("p01-l01", "R1", initial(), "ip address 10.1.12.1 255.255.255.0");
+        assertThat(ev).isNotEmpty();
+        assertThat(ev).anyMatch(e -> !e.id().startsWith("p01-l01"));
     }
 
     /** 向量路整体关闭时只丢该路：BM25 仍能召回，不阻断命令；top-k 随配置生效。 */
@@ -70,9 +66,18 @@ class SimulationRetrieverTest {
         var noVector = new SimulationRetriever(catalog, false, 4, 1500);
         var ev = noVector.retrieve("p03-l01", "R1", initial(), "ip address 10.1.12.1 255.255.255.0");
         assertThat(ev).isNotEmpty();
-        assertThat(ev.getFirst().id()).startsWith("p03-l01");
+        assertThat(ev).anyMatch(e -> e.id().startsWith("p03-l"));
         var narrow = new SimulationRetriever(catalog, true, 1, 300);
         assertThat(narrow.retrieve("p03-l01", "R1", initial(), "ip route-static 0.0.0.0 0.0.0.0 10.1.12.2")).hasSize(1);
+    }
+
+    /** hcna 发布物只含教材回显语料，且不按关卡过滤：无关卡 id 也能全文召回。 */
+    @Test void echoReleaseSearchesWithoutLevelScope() {
+        var echo = new KnowledgeCatalog(new ObjectMapper(), "hcna");
+        var retrieverEcho = new SimulationRetriever(echo);
+        var ev = retrieverEcho.retrieve("p99-l99", "R1", initial(), "display version");
+        assertThat(ev).isNotEmpty();
+        assertThat(ev).allMatch(e -> e.id().startsWith("hcna-l"));
     }
 
     /** v2 语义切分 + 命令缩写归一化：不依赖 embedding 也能用 BM25 召回真实命令块。 */

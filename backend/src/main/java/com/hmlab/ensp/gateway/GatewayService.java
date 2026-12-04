@@ -3,6 +3,7 @@ package com.hmlab.ensp.gateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hmlab.ensp.gateway.GatewayTypes.*;
 import com.hmlab.ensp.simulation.CommandOrderValidator;
+import com.hmlab.ensp.simulation.DeviceStateEngine;
 import com.hmlab.ensp.simulation.SimulationException;
 import com.hmlab.ensp.simulation.SimulationRetriever;
 import com.hmlab.ensp.simulation.SimulationRetriever.Evidence;
@@ -26,6 +27,8 @@ public class GatewayService {
     private static final Logger perf = LoggerFactory.getLogger("com.hmlab.ensp.perf");
     /** VRP 命令补全纯函数：只依赖设备类型/提示符/接口清单，不读写会话。 */
     private static final VrpCompletion COMPLETION = new VrpCompletion();
+    /** 第四关三层命令的确定性状态引擎：只维护规范视图与三层配置，不依赖模型。 */
+    private static final DeviceStateEngine STATE_ENGINE = new DeviceStateEngine();
     private final SessionStore store;
     private final GatewayModel model;
     private final SimulationRetriever retriever;
@@ -34,17 +37,25 @@ public class GatewayService {
     private final boolean orderValidation;
     private final SessionContextLogger contextLogger;
     private final KnowledgeCatalog catalog;
+    private final ContextCompressor compressor;
+    /** 模型上下文窗口（token），用于日志估算占比与压缩触发阈值。 */
+    private final int contextWindowTokens;
     /** levelId → (stepId → step)：把已确立的步骤 ID 渲染成模型能读懂的教材命令文本。 */
     private final Map<String, Map<String, KnowledgeCatalog.Step>> stepsByLevel = new ConcurrentHashMap<>();
 
     public GatewayService(SessionStore store, GatewayModel model, SimulationRetriever retriever, KnowledgeCatalog catalog,
                           ObjectMapper mapper, CommandOrderValidator orderValidator,
                           @Value("${gateway.order-validation:true}") boolean orderValidation,
-                          SessionContextLogger contextLogger) {
+                          SessionContextLogger contextLogger,
+                          @Value("${gateway.context-usage.window-tokens:1048576}") int contextWindowTokens,
+                          ContextCompressor compressor) {
         this.store = store; this.model = model; this.retriever = retriever; this.mapper = mapper;
         this.catalog = catalog;
-        this.orderValidator = orderValidator; this.orderValidation = orderValidation;
+        this.orderValidator = orderValidator;
+        this.orderValidation = orderValidation;
         this.contextLogger = contextLogger;
+        this.contextWindowTokens = contextWindowTokens;
+        this.compressor = compressor;
     }
 
     /** 初始化会话：登记场景，并向模型发送场景交代消息，返回其复述摘要作为确认。 */
@@ -56,11 +67,13 @@ public class GatewayService {
         var session = store.create(request, canonical);
         String sceneTurn = GatewayPrompt.SCENE_ACKInstruction + canonical;
         long t0 = System.nanoTime();
-        String ack = model.reply(GatewayPrompt.SYSTEM, List.of(new ChatMessage("user", sceneTurn)));
+        contextLogger.logMessage(new ChatMessage("system", GatewayPrompt.SYSTEM));   // 文件首行
+        ChatMessage sceneUser = new ChatMessage("user", sceneTurn);
+        contextLogger.logMessage(sceneUser);                                         // 请求前先落盘
+        String ack = model.reply(GatewayPrompt.SYSTEM, List.of(sceneUser));
         long tModel = System.nanoTime();
         ack = clean(ack);
-        contextLogger.logContext(session.id.toString(), "scene", null, null, null,
-            List.of(new ChatMessage("user", sceneTurn)));
+        contextLogger.logMessage(new ChatMessage("assistant", ack));
         // 快照式：场景不再作为长期锚点入 history，拓扑由每轮 snapshotTurn 承载。
         perf.info("[命令耗时] 场景初始化 level=\"{}\" 设备={}台 模型={}ms 总={}ms",
             request.levelId() == null ? "" : request.levelId(), request.devices().size(), ms(tModel - t0), ms(tModel - t0));
@@ -89,44 +102,63 @@ public class GatewayService {
                 perf.info("[命令耗时] device={} cmd=\"{}\" 确定性门禁拦截（未调模型） 总={}ms",
                     request.deviceId(), clip(request.command()), ms(System.nanoTime() - t0));
                 return new CommandResponse("% 命令被拒绝（教材步骤顺序校验）。\n" + reason, prompt,
-                    new Judgement("ORDER_ERROR", reason), List.of());
+                    new Judgement("ORDER_ERROR", reason), List.of(), null);
             }
+            logRagHost(session.scene, request.deviceId());
             List<Evidence> evidence = retriever.retrieve(
-                session.scene.levelId() == null ? "" : session.scene.levelId(), "", (String) null, request.command());
+                session.scene.levelId() == null ? "" : session.scene.levelId(), request.deviceId(),
+                inferredView(session, request.deviceId()), request.command());
             long tRag = System.nanoTime();
             String userTurn = commandTurn(request, evidence);
-            // 快照式上下文：拓扑/状态快照 + 短期窗口（最近 K 轮）+ 本轮命令，不随会话长度增长。
-            List<ChatMessage> messages = new ArrayList<>();
-            messages.add(new ChatMessage("user", snapshotTurn(session)));
-            synchronized (session.history) { messages.addAll(session.history); }
-            messages.add(new ChatMessage("user", userTurn));
+            // 快照式上下文：拓扑/状态快照 + 摘要 + 最近历史 + 本轮命令；超窗口预算时先压缩再重建。
+            String snapshot = snapshotTurn(session);
+            ContextCompressor.Assembly assembly = compressor.prepare(session, snapshot, userTurn);
+            List<ChatMessage> messages = assembly.messages();
+            logCompressionMarker(assembly);
+            ContextUsage usage = contextUsage(messages);
+            logContextUsage(request.deviceId(), request.command(), usage);
+            // 上下文日志按消息逐条追加：用户行自带当前快照，紧接着等待并追加助手回复行。
+            contextLogger.logMessage(new ChatMessage("user", snapshot + "\n\n" + userTurn));
 
-            String reply = clean(model.reply(GatewayPrompt.SYSTEM, messages));
+            String reply;
+            try {
+                reply = clean(model.reply(GatewayPrompt.SYSTEM, messages));
+            } catch (SimulationException ex) {
+                if (!"CONTEXT_OVERFLOW".equals(ex.code())) throw ex;
+                // 上游判定超限：按更激进档位强制压缩后重试一次。
+                assembly = compressor.force(session, snapshot, userTurn);
+                messages = assembly.messages();
+                logCompressionMarker(assembly);
+                usage = contextUsage(messages);
+                logContextUsage(request.deviceId(), request.command(), usage);
+                reply = clean(model.reply(GatewayPrompt.SYSTEM, messages));
+            }
             long tModel = System.nanoTime();
+            contextLogger.logMessage(new ChatMessage("assistant", reply));
             Parsed parsed = parse(reply, session, request.deviceId());
-            // 每轮追加：记录本轮实际送入模型的完整上下文（快照 + 窗口 + 本轮 user）。
-            contextLogger.logContext(sessionId.toString(), "turn", request.deviceId(),
-                request.command().trim(), parsed.judgement().verdict(), messages);
+            CommandStateResult ruling = resolveCommand(session, request, gate, parsed);
+            Judgement judgement = ruling.judgement();
 
             synchronized (session.history) {
                 session.history.add(new ChatMessage("user", userTurn));
                 session.history.add(new ChatMessage("assistant", reply));
             }
-            SessionStore.trimRecent(session);
-            session.lastPrompt.put(request.deviceId(), parsed.prompt());
             // 模型执行成功（非 ERROR）且命令在注册表内就绪：原子提交已完成动作与 revision。
-            if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(parsed.judgement().verdict()))
+            if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(judgement.verdict()))
                 session.putOrderState(request.deviceId(),
                     new SessionStore.OrderState(gate.completedActions(), gate.revision()));
             store.save(session);   // 本轮历史/提示符/顺序状态变更后落一份快照，重启可恢复
-            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条 总={}ms verdict={}",
+            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条≈{}tok({}%) 输出≈{}tok 输入+输出≈{}tok({}%) 总={}ms verdict={}",
                 request.deviceId(), clip(request.command()), evidence.size(), ms(tRag - t0), ms(tModel - tRag),
-                messages.size(), ms(System.nanoTime() - t0), parsed.judgement().verdict());
+                messages.size(), usage.totalTokens(), percent(usage.totalTokens()),
+                TokenEstimator.estimate(reply), usage.totalTokens() + TokenEstimator.estimate(reply),
+                percent(usage.totalTokens() + TokenEstimator.estimate(reply)),
+                ms(System.nanoTime() - t0), judgement.verdict());
             // 把本次注入给模型的 chunk 明细随响应返回，前端/机房可直接查看召回内容与 RRF 分。
             List<RagChunk> chunks = evidence.stream()
                 .map(e -> new RagChunk(e.id(), e.score(), e.type(), e.reviewStatus(), e.source(), e.content()))
                 .toList();
-            return new CommandResponse(parsed.output(), parsed.prompt(), parsed.judgement(), chunks);
+            return new CommandResponse(parsed.output(), ruling.prompt(), judgement, chunks, ruling.state());
         } finally { session.lock.unlock(); }
     }
 
@@ -158,7 +190,7 @@ public class GatewayService {
                 String reason = gate.message() + "缺少前置：" + String.join("、", gate.prerequisiteIds())
                     + "；当前可先执行：" + String.join("、", gate.nextAllowedActions()) + "。";
                 String out = "% 命令被拒绝（教材步骤顺序校验）。\n" + reason;
-                var resp = new CommandResponse(out, prompt, new Judgement("ORDER_ERROR", reason), List.of());
+                var resp = new CommandResponse(out, prompt, new Judgement("ORDER_ERROR", reason), List.of(), null);
                 sink.evidence(List.of(), 0);
                 sink.token(out);
                 sink.done(resp, 0, 0, out);
@@ -166,46 +198,116 @@ public class GatewayService {
                     request.deviceId(), clip(request.command()), ms(System.nanoTime() - t0));
                 return resp;
             }
+            logRagHost(session.scene, request.deviceId());
             List<Evidence> evidence = retriever.retrieve(
-                session.scene.levelId() == null ? "" : session.scene.levelId(), "", (String) null, request.command());
+                session.scene.levelId() == null ? "" : session.scene.levelId(), request.deviceId(),
+                inferredView(session, request.deviceId()), request.command());
             long tRag = System.nanoTime();
             List<RagChunk> chunks = evidence.stream()
                 .map(e -> new RagChunk(e.id(), e.score(), e.type(), e.reviewStatus(), e.source(), e.content()))
                 .toList();
             String userTurn = commandTurn(request, evidence);
-            List<ChatMessage> messages = new ArrayList<>();
-            messages.add(new ChatMessage("user", snapshotTurn(session)));
-            synchronized (session.history) { messages.addAll(session.history); }
-            messages.add(new ChatMessage("user", userTurn));
+            String snapshot = snapshotTurn(session);
+            ContextCompressor.Assembly assembly = compressor.prepare(session, snapshot, userTurn);
+            List<ChatMessage> messages = assembly.messages();
+            logCompressionMarker(assembly);
+            ContextUsage usage = contextUsage(messages);
+            logContextUsage(request.deviceId(), request.command(), usage);
+            contextLogger.logMessage(new ChatMessage("user", snapshot + "\n\n" + userTurn));
             sink.evidence(chunks, ms(tRag - t0));   // 模型开始生成就先把证据/耗时推给调试面板
 
             var raw = new StringBuilder();
-            model.replyStream(GatewayPrompt.SYSTEM, messages, delta -> { raw.append(delta); sink.token(delta); });
+            try {
+                model.replyStream(GatewayPrompt.SYSTEM, messages, delta -> { raw.append(delta); sink.token(delta); });
+            } catch (SimulationException ex) {
+                // 已向客户端输出 token 时不能自动重试；未输出才强制压缩后重试一次。
+                if (!"CONTEXT_OVERFLOW".equals(ex.code()) || raw.length() > 0) throw ex;
+                assembly = compressor.force(session, snapshot, userTurn);
+                messages = assembly.messages();
+                logCompressionMarker(assembly);
+                usage = contextUsage(messages);
+                logContextUsage(request.deviceId(), request.command(), usage);
+                raw.setLength(0);
+                model.replyStream(GatewayPrompt.SYSTEM, messages, delta -> { raw.append(delta); sink.token(delta); });
+            }
             long tModel = System.nanoTime();
             String reply = clean(raw.toString());
+            contextLogger.logMessage(new ChatMessage("assistant", reply));
             Parsed parsed = parse(reply, session, request.deviceId());
-            contextLogger.logContext(sessionId.toString(), "turn", request.deviceId(),
-                request.command().trim(), parsed.judgement().verdict(), messages);
+            CommandStateResult ruling = resolveCommand(session, request, gate, parsed);
+            Judgement judgement = ruling.judgement();
             synchronized (session.history) {
                 session.history.add(new ChatMessage("user", userTurn));
                 session.history.add(new ChatMessage("assistant", reply));
             }
-            SessionStore.trimRecent(session);
-            session.lastPrompt.put(request.deviceId(), parsed.prompt());
-            if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(parsed.judgement().verdict()))
+            if (gate.accepted() && gate.stateChanged() && !"ERROR".equals(judgement.verdict()))
                 session.putOrderState(request.deviceId(), new SessionStore.OrderState(gate.completedActions(), gate.revision()));
             store.save(session);   // 与 submit 一致：变更后落快照
-            var resp = new CommandResponse(parsed.output(), parsed.prompt(), parsed.judgement(), chunks);
+            var resp = new CommandResponse(parsed.output(), ruling.prompt(), judgement, chunks, ruling.state());
             sink.done(resp, ms(tModel - tRag), messages.size(), reply);
-            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条 总={}ms verdict={}",
+            perf.info("[命令耗时] device={} cmd=\"{}\" 证据={} RAG={}ms 模型={}ms 上下文={}条≈{}tok({}%) 输出≈{}tok 输入+输出≈{}tok({}%) 总={}ms verdict={}",
                 request.deviceId(), clip(request.command()), evidence.size(), ms(tRag - t0), ms(tModel - tRag),
-                messages.size(), ms(System.nanoTime() - t0), parsed.judgement().verdict());
+                messages.size(), usage.totalTokens(), percent(usage.totalTokens()),
+                TokenEstimator.estimate(reply), usage.totalTokens() + TokenEstimator.estimate(reply),
+                percent(usage.totalTokens() + TokenEstimator.estimate(reply)),
+                ms(System.nanoTime() - t0), judgement.verdict());
             return resp;
         } finally { session.lock.unlock(); }
     }
 
     private static long ms(long nanos) { return nanos / 1_000_000; }
     private static String clip(String s) { return s == null ? "" : (s.length() <= 80 ? s : s.substring(0, 80) + "…"); }
+
+    /**
+     * 上下文体积估算：按字符族粗略折算 token（中文 0.6、其余 0.3），仅用于日志观测，
+     * 不代表上游真实分词；占比按配置的模型窗口计算。
+     */
+    private record ContextUsage(int systemChars, int snapshotChars, int summaryChars, int historyChars,
+                                int currentChars, int totalTokens) {
+        int totalChars() { return systemChars + snapshotChars + summaryChars + historyChars + currentChars; }
+    }
+
+    /** 按 system / 拓扑快照 / 历史摘要 / 最近历史 / 本轮命令五段统计字符与估算 token（不含输出）。 */
+    private ContextUsage contextUsage(List<ChatMessage> messages) {
+        String system = GatewayPrompt.SYSTEM;
+        String snapshot = messages.isEmpty() ? "" : messages.get(0).content();
+        String current = messages.size() > 1 ? messages.get(messages.size() - 1).content() : "";
+        int summaryChars = 0;
+        int historyChars = 0;
+        int historyTokens = 0;
+        for (int i = 1; i < messages.size() - 1; i++) {
+            String content = messages.get(i).content();
+            if (content != null && content.startsWith(ContextSummary.SUMMARY_PREFIX)) summaryChars += content.length();
+            else historyChars += content.length();
+            historyTokens += TokenEstimator.estimate(content);
+        }
+        int totalTokens = TokenEstimator.estimate(system) + TokenEstimator.estimate(snapshot)
+            + historyTokens + TokenEstimator.estimate(current);
+        return new ContextUsage(system.length(), snapshot.length(), summaryChars, historyChars,
+            current.length(), totalTokens);
+    }
+
+    /** 压缩发生时向 session-context.jsonl 追加一条带标记的 system 行，便于人工区分模型看到的摘要与原文。 */
+    private void logCompressionMarker(ContextCompressor.Assembly assembly) {
+        if (assembly == null || !assembly.compressed() || assembly.summaryText() == null
+            || assembly.summaryText().isBlank()) return;
+        contextLogger.logMessage(new ChatMessage("system",
+            "[历史压缩] 已将前 " + assembly.droppedTurns() + " 轮折叠为摘要，以下为摘要内容：\n"
+                + assembly.summaryText()));
+    }
+
+    /** 估算 token 占模型窗口的百分比；窗口未配置为有效正数时返回 "-"。 */
+    private String percent(int tokens) {
+        return contextWindowTokens <= 0 ? "-" : String.format(Locale.ROOT, "%.1f", tokens * 100.0 / contextWindowTokens);
+    }
+
+    /** 调模型前打印本轮上下文体积与各段占比来源，便于在 rag.log 中观察上下文是否膨胀。 */
+    private void logContextUsage(String deviceId, String command, ContextUsage usage) {
+        perf.info("[上下文占用] device={} cmd=\"{}\" 总={}字符≈{}tok 占窗口={}%({}) | system={} 快照={} 摘要={} 历史={} 本轮={}",
+            deviceId, clip(command), usage.totalChars(), usage.totalTokens(), percent(usage.totalTokens()),
+            contextWindowTokens, usage.systemChars(), usage.snapshotChars(), usage.summaryChars(),
+            usage.historyChars(), usage.currentChars());
+    }
 
     /** 用会话内提示符推断当前视图（<...>=USER，[X]=SYSTEM，[X-...]=INTERFACE，PC 不参与视图门）。 */
     private CommandOrderValidator.Result orderGate(SessionStore.LabSession session, CommandRequest request) {
@@ -252,8 +354,6 @@ public class GatewayService {
         String canonical = canonicalScene(request);
         session.updateScene(request, canonical);
         store.save(session);   // 场景变更后落快照
-        contextLogger.logContext(sessionId.toString(), "scene-update", null, null, null,
-            List.of(new ChatMessage("user", canonical)));
         perf.info("[命令耗时] 场景更新 level=\"{}\" 设备={}台",
             request.levelId() == null ? "" : request.levelId(), request.devices().size());
     }
@@ -268,8 +368,22 @@ public class GatewayService {
             || empty(patch.devices()) && empty(patch.removeDevices())
             && empty(patch.links()) && empty(patch.removeLinks());
         if (empty) throw new SimulationException("INVALID_SCENE", "请提供至少一项拓扑变更（设备或接线）。", 400);
+        perf.info("[增量拓扑] 收到补丁 设备={}台 删除设备={}个 新增接线={}条 删除接线={}条",
+            patch.devices() == null ? 0 : patch.devices().size(),
+            patch.removeDevices() == null ? 0 : patch.removeDevices().size(),
+            patch.links() == null ? 0 : patch.links().size(),
+            patch.removeLinks() == null ? 0 : patch.removeLinks().size());
+        if (patch.links() != null) for (var l : patch.links()) {
+            if (l == null) continue;
+            perf.info("[增量拓扑] 收到接线 {}.{} ↔ {}.{}", l.aDevice(), l.aInterface(), l.bDevice(), l.bInterface());
+        }
         var session = session(sessionId);
         var old = session.scene;
+
+        // 变更前的设备快照：用于区分“新增/更新”，并在删除时回显原设备名称。
+        var oldDevices = new LinkedHashMap<String, DeviceSpec>();
+        if (old.devices() != null) for (var d : old.devices())
+            if (d != null && d.id() != null) oldDevices.put(safeLower(d.id()), d);
 
         var removed = new HashSet<String>();
         if (patch.removeDevices() != null)
@@ -277,11 +391,17 @@ public class GatewayService {
 
         var devices = new LinkedHashMap<String, DeviceSpec>();   // 小写 id → 设备，保持原顺序
         if (old.devices() != null) for (var d : old.devices()) devices.put(safeLower(d.id()), d);
-        removed.forEach(devices::remove);
+        for (String id : removed) {
+            var gone = devices.remove(id);
+            perf.info("[增量拓扑] 删除设备 {}{}", id,
+                gone == null ? "（场景中不存在）" : describeDevice(gone));
+        }
         if (patch.devices() != null) for (var d : patch.devices()) {
             if (d == null || d.id() == null || d.id().isBlank() || d.type() == null || d.type().isBlank())
                 throw new SimulationException("INVALID_SCENE", "每台设备必须包含 id 与 type。", 400);
+            boolean isNew = !oldDevices.containsKey(safeLower(d.id()));
             devices.put(safeLower(d.id()), d);
+            perf.info("[增量拓扑] {}设备 {}{}", isNew ? "新增" : "更新", d.id(), describeDevice(d));
         }
         if (devices.size() > 64) throw new SimulationException("INVALID_SCENE", "场景设备过多（上限 64）。", 400);
 
@@ -300,9 +420,9 @@ public class GatewayService {
         String canonical = canonicalScene(newScene);
         session.updateScene(newScene, canonical);
         store.save(session);   // 拓扑变更后落快照，重启可恢复
-        contextLogger.logContext(sessionId.toString(), "topology-update", null, null, null,
-            List.of(new ChatMessage("user", canonical)));
         perf.info("[命令耗时] 增量拓扑更新 设备={}台 接线={}条", devices.size(), links.size());
+        for (var l : links)
+            perf.info("[增量拓扑] {}.{} ↔ {}.{}", l.aDevice(), l.aInterface(), l.bDevice(), l.bInterface());
         return new TopologyResult("updated", devices.size(), links.size());
     }
 
@@ -335,6 +455,51 @@ public class GatewayService {
     private static Optional<DeviceSpec> device(SceneRequest scene, String id) {
         return scene.devices().stream().filter(d -> id.equalsIgnoreCase(d.id())).findFirst();
     }
+
+    /** RAG 检索前把当前操作主机与主机级配置打印到 rag.log，便于对照命令与 IP/掩码/网关等参数。 */
+    private void logRagHost(SceneRequest scene, String deviceId) {
+        if (scene.devices() == null || scene.devices().isEmpty()) {
+            perf.info("[RAG主机] device={} （自由描述场景，无设备清单）", deviceId);
+            return;
+        }
+        var spec = device(scene, deviceId);
+        if (spec.isEmpty()) {
+            perf.info("[RAG主机] device={} （场景中无该设备）", deviceId);
+            return;
+        }
+        var d = spec.get();
+        perf.info("[RAG主机] device={} 名称={} 类型={} 主机IP={} 掩码={} 网关={} DNS={} MAC={} 主机名={} 接口={}",
+            d.id(), text(d.name()), d.type(), text(d.ip()), text(d.mask()), text(d.gateway()),
+            text(d.dns()), text(d.mac()), text(d.hostname()), interfaceSummary(d.interfaceConfigs()));
+    }
+
+    /** 拓扑日志用：设备名 + 类型 + 主机 IP/掩码（若有），让新增/删除记录一眼可辨。 */
+    private static String describeDevice(DeviceSpec d) {
+        var sb = new StringBuilder("（").append(text(d.name())).append(", ").append(d.type());
+        if (d.ip() != null && !d.ip().isBlank()) sb.append(", ").append(d.ip());
+        if (d.mask() != null && !d.mask().isBlank()) sb.append('/').append(d.mask());
+        return sb.append("）").toString();
+    }
+
+    /** 接口配置摘要：GigabitEthernet0/0/1=ip/mask,access,vlan10；无配置时为 -。 */
+    private static String interfaceSummary(List<InterfaceSpec> specs) {
+        if (specs == null || specs.isEmpty()) return "-";
+        var sb = new StringBuilder();
+        for (var s : specs) {
+            if (s == null) continue;
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(s.name());
+            if (s.ip() != null && !s.ip().isBlank()) {
+                sb.append('=').append(s.ip());
+                if (s.mask() != null && !s.mask().isBlank()) sb.append('/').append(s.mask());
+            }
+            if (s.mode() != null && !s.mode().isBlank()) sb.append(',').append(s.mode());
+            if (s.vlan() != null) sb.append(",vlan").append(s.vlan());
+        }
+        return sb.length() == 0 ? "-" : sb.toString();
+    }
+
+    private static String text(String value) { return value == null || value.isBlank() ? "-" : value; }
 
     // —— 场景规范化与命令消息构造 ——
 
@@ -395,7 +560,7 @@ public class GatewayService {
     private static String inline(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim(); }
 
     /**
-     * 渲染当前拓扑/状态快照：设备清单（id|类型|提示符/已执行命令|初始IP/接口）+ 物理接线，随每轮命令送模型。
+     * 渲染当前拓扑/状态快照：设备清单（id|类型|提示符/已执行命令|主机IP/接口）+ 物理接线，随每轮命令送模型。
      * 已执行动作一律渲染成命令原文——步骤 ID 对模型不可读，会导致模型误判“前置未完成”。
      */
     private String snapshotTurn(SessionStore.LabSession session) {
@@ -408,6 +573,7 @@ public class GatewayService {
             return sb.toString().stripTrailing();
         }
         sb.append("设备清单：\n");
+        sb.append("（“主机IP”是该设备网卡已生效地址；同网段且接线完整即可互通，不要因“接口配置”为空而判定主机未配 IP）\n");
         for (var d : scene.devices()) {
             sb.append(d.id()).append(" | ").append(d.type() == null ? "-" : d.type());
             if (d.name() != null && !d.name().isBlank()) sb.append(" | 型号 ").append(d.name());
@@ -415,8 +581,12 @@ public class GatewayService {
             sb.append(" | 提示符 ").append(promptOf(session, d.id()));
             var done = executedCommands(session, d.id());
             if (!done.isEmpty()) sb.append(" | 已执行：").append(String.join("; ", done));
-            if (d.ip() != null && !d.ip().isBlank())
-                sb.append(" | 初始IP ").append(d.ip()).append(d.mask() == null || d.mask().isBlank() ? "" : "/" + d.mask());
+            if (d.ip() != null && !d.ip().isBlank()) {
+                sb.append(" | 主机IP ").append(d.ip())
+                  .append(d.mask() == null || d.mask().isBlank() ? "" : "/" + d.mask());
+                if (isHost(d.type()) && d.interfaces() != null && !d.interfaces().isEmpty())
+                    sb.append("（绑定接口 ").append(d.interfaces().get(0)).append("，已生效）");
+            }
             if (d.mac() != null && !d.mac().isBlank()) sb.append(" | MAC ").append(d.mac());
             if (d.gateway() != null && !d.gateway().isBlank()) sb.append(" | 网关 ").append(d.gateway());
             if (d.dns() != null && !d.dns().isBlank()) sb.append(" | DNS ").append(d.dns());
@@ -525,6 +695,75 @@ public class GatewayService {
         }
         String output = String.join("\n", lines).stripTrailing();
         return new Parsed(output, prompt, judgement);
+    }
+
+    /**
+     * 命令成败以确定性门禁为准，不交给模型猜：
+     * 门禁通过（命令命中知识库原文且前置/视图满足）→ OK；视图不符 → ERROR；
+     * 未注册命令 / 未绑定关卡 → 无确定性依据，保留模型判定。
+     */
+    private Judgement authoritativeJudgement(CommandOrderValidator.Result gate, Parsed parsed) {
+        if (!orderValidation) return parsed.judgement();
+        Judgement model = parsed.judgement();
+        Judgement decided;
+        if (gate.accepted()) decided = new Judgement("OK", "");
+        else if ("VIEW_ERROR".equals(gate.code())) decided = new Judgement("ERROR", gate.message());
+        else return model;
+        if (!decided.verdict().equals(model.verdict()))
+            perf.info("[判定覆盖] 确定性门禁={} 覆盖模型判定={}（模型依据：{}）",
+                decided.verdict(), model.verdict(), model.reason());
+        return decided;
+    }
+
+    /** 一次命令的最终裁定与状态投影；state 为 null 表示不下发。 */
+    private record CommandStateResult(Judgement judgement, String prompt, CommandState state) {}
+
+    /**
+     * 确定性裁定：门禁通过/视图不符优先；否则三层命令由状态引擎给出 verdict。
+     * 仅 verdict=OK 且命令被引擎识别时，更新并下发本设备的 view + layer3（PC/服务器不参与）。
+     */
+    private CommandStateResult resolveCommand(SessionStore.LabSession session, CommandRequest request,
+                                              CommandOrderValidator.Result gate, Parsed parsed) {
+        Judgement judgement = authoritativeJudgement(gate, parsed);
+        String prompt = parsed.prompt();
+        CommandState state = null;
+        var spec = device(session.scene, request.deviceId());
+        if (spec.isPresent() && isSwitchOrRouter(spec.get())) {
+            // 状态优先取已落盘的运行期状态；旧会话没有时按提示符还原，保证从当前视图继续判定。
+            var current = session.deviceState(request.deviceId());
+            if (current == null) current = DeviceStateEngine.fromPrompt(promptOf(session, request.deviceId()));
+            var exec = STATE_ENGINE.execute(current, request.command());
+            if (exec.recognized()) {
+                // 门禁已给出结论时以门禁为准，避免两套确定性规则互相覆盖。
+                boolean gateDecided = orderValidation && (gate.accepted() || "VIEW_ERROR".equals(gate.code()));
+                if (!gateDecided) {
+                    Judgement before = judgement;
+                    if (!exec.ok()) {
+                        judgement = new Judgement("ERROR", exec.reason());
+                        if (!"ERROR".equals(before.verdict()))
+                            perf.info("[状态引擎] 覆盖判定=ERROR 原判定={}（{}）cmd=\"{}\"",
+                                before.verdict(), exec.reason(), clip(request.command()));
+                    } else if (!"OK".equals(before.verdict())) {
+                        judgement = new Judgement("OK", "");
+                        perf.info("[状态引擎] 覆盖判定=OK 原判定={} cmd=\"{}\"",
+                            before.verdict(), clip(request.command()));
+                    }
+                }
+                if (exec.ok() && "OK".equals(judgement.verdict())) {
+                    session.putDeviceState(request.deviceId(), exec.state());
+                    prompt = DeviceStateEngine.prompt(spec.get().id(), exec.state().view());
+                    state = new CommandState(List.of(new DeviceStateDto(spec.get().id(),
+                        exec.state().view(), exec.state().layer3())));
+                }
+            }
+        }
+        session.lastPrompt.put(request.deviceId(), prompt);
+        return new CommandStateResult(judgement, prompt, state);
+    }
+
+    private static boolean isSwitchOrRouter(DeviceSpec spec) {
+        String type = safeLower(spec.type());
+        return type.equals("switch") || type.equals("router");
     }
 
     private static Judgement parseJudgement(String rest) {

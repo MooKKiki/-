@@ -26,6 +26,6 @@ class KnowledgeBuildTest(unittest.TestCase):
         self.assertEqual(len(data['chunks']), len(data['vectors']))
         self.assertTrue(all(c['parentId'] and c['charLen'] == len(c['content']) for c in data['chunks']))
         self.assertTrue(all(c['headingPath'] != [] for c in data['chunks']))
-        self.assertEqual('semantic-section-v2', data['report']['chunkerVersion'])
+        self.assertEqual('semantic-section-v3', data['report']['chunkerVersion'])
 
 if __name__ == '__main__': unittest.main()

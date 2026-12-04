@@ -30,7 +30,8 @@ class GatewayControllerTest {
         var catalog = new KnowledgeCatalog(mapper);
         return new GatewayService(new SessionStore(), model,
             new SimulationRetriever(catalog), catalog, mapper, new CommandOrderValidator(catalog), true,
-            new SessionContextLogger(mapper, false, ""));
+            new SessionContextLogger(mapper, false, ""), 131072,
+            new ContextCompressor(model, mapper, 131072, false, 0.8, 12, 4, 6000, 65536));
     }
     private MockMvc mvc(GatewayService service) {
         return MockMvcBuilders.standaloneSetup(new GatewayController(service, new KnowledgeCatalog(new ObjectMapper()))).build();
@@ -290,7 +291,8 @@ class GatewayControllerTest {
         var mvc = mvc(new GatewayService(new SessionStore(), model,
             new SimulationRetriever(catalog), catalog, mapper,
             new CommandOrderValidator(specs), true,
-            new SessionContextLogger(mapper, false, "")));
+            new SessionContextLogger(mapper, false, ""), 131072,
+            new ContextCompressor(model, mapper, 131072, false, 0.8, 12, 4, 6000, 65536)));
         String id = create(mvc, """
             {"scene":"VLAN 实验","levelId":"p03-l01",
              "devices":[{"id":"SW1","name":"S5700","type":"SWITCH","interfaces":["GigabitEthernet0/0/1"]}]}
@@ -313,6 +315,93 @@ class GatewayControllerTest {
             .content("{\"deviceId\":\"SW1\",\"command\":\"port default vlan 10\"}"))
             .andExpect(jsonPath("$.judgement.verdict").value("OK"));
         assertThat(calls.get()).isEqualTo(3);   // 场景 + A + B，拒绝那次未消耗
+    }
+
+    /** 已注册命令的 verdict 由确定性门禁给出：模型误判 ERROR 也被覆盖为 OK，缩写写法同样命中。 */
+    @Test void registeredCommandVerdictIsDeterministic() throws Exception {
+        var model = new GatewayModel() {
+            public boolean configured() { return true; }
+            public String model() { return "test-model"; }
+            public String reply(String system, List<ChatMessage> history) {
+                return "Error: fake\n[SW1]\n[JUDGEMENT] ERROR 模型误判";
+            }
+        };
+        var mapper = new ObjectMapper();
+        var catalog = new KnowledgeCatalog(mapper);
+        var specs = List.of(
+            new KnowledgeCatalog.CommandSpec("a-spec", "A", "a-task", "p03-l01", "SW1",
+                "interface Vlanif 10", "", List.of(), List.of(), "supported", "verified"));
+        var mvc = mvc(new GatewayService(new SessionStore(), model,
+            new SimulationRetriever(catalog), catalog, mapper,
+            new CommandOrderValidator(specs), true,
+            new SessionContextLogger(mapper, false, ""), 131072,
+            new ContextCompressor(model, mapper, 131072, false, 0.8, 12, 4, 6000, 65536)));
+        String id = create(mvc, """
+            {"scene":"三层实验","levelId":"p03-l01",
+             "devices":[{"id":"SW1","name":"S5700","type":"SWITCH","interfaces":["GigabitEthernet0/0/1"]}]}
+            """);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"deviceId\":\"SW1\",\"command\":\"int Vlanif 10\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.output").value("Error: fake"));
+    }
+
+    /** 第四关三层命令：服务端按确定性引擎判 OK，并只下发本设备的 view + layer3。 */
+    @Test void l3CommandsReturnDeterministicState() throws Exception {
+        var mvc = mvc(service(h -> "ok\n<S2>\n[JUDGEMENT] OK"));
+        String id = create(mvc, """
+            {"scene":"三层实验","levelId":"",
+             "devices":[{"id":"S2","name":"S5700","type":"SWITCH","interfaces":["GigabitEthernet0/0/1"]},
+                        {"id":"PC1","name":"PC-1","type":"PC","interfaces":["Ethernet0"]}]}
+            """);
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"S2\",\"command\":\"system-view\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.prompt").value("[S2]"))
+            .andExpect(jsonPath("$.state.devices.length()").value(1))
+            .andExpect(jsonPath("$.state.devices[0].id").value("S2"))
+            .andExpect(jsonPath("$.state.devices[0].view").value("system"));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"S2\",\"command\":\"interface Vlanif 10\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.prompt").value("[S2-Vlanif10]"))
+            .andExpect(jsonPath("$.state.devices[0].view").value("if:Vlanif10"));
+
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"S2\",\"command\":\"ip address 192.168.1.14 255.255.255.240\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.state.devices[0].layer3[0].name").value("Vlanif10"))
+            .andExpect(jsonPath("$.state.devices[0].layer3[0].ip").value("192.168.1.14"))
+            .andExpect(jsonPath("$.state.devices[0].layer3[0].mask").value("255.255.255.240"))
+            .andExpect(jsonPath("$.state.devices[0].layer3[0].up").value(true));
+
+        // 失败命令不带 state，避免覆盖本地已执行状态。
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"S2\",\"command\":\"ip address 300.1.1.1 255.255.255.0\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("ERROR"))
+            .andExpect(jsonPath("$.state").doesNotExist());
+
+        // undo 后 layer3 为空数组（清空，不是不关心）。
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"S2\",\"command\":\"undo ip address\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.state.devices[0].layer3.length()").value(0));
+    }
+
+    /** PC 没有 CLI 视图：即使命令可识别也不下发 state。 */
+    @Test void pcCommandsCarryNoState() throws Exception {
+        var mvc = mvc(service(h -> "ok\nC:\\>\n[JUDGEMENT] OK"));
+        String id = create(mvc, """
+            {"scene":"三层实验","levelId":"",
+             "devices":[{"id":"PC1","name":"PC-1","type":"PC","interfaces":["Ethernet0"]}]}
+            """);
+        mvc.perform(post("/api/gateway/sessions/" + id + "/commands").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deviceId\":\"PC1\",\"command\":\"system-view\"}"))
+            .andExpect(jsonPath("$.judgement.verdict").value("OK"))
+            .andExpect(jsonPath("$.state").doesNotExist());
     }
 
     /** 快照式：运行期 /scene 新增设备后，后续命令的 UNKNOWN_DEVICE 校验自动反映新拓扑。 */

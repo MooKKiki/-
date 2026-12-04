@@ -1,6 +1,6 @@
 """Build an image-free, scoped retrieval release from curated lab Markdown.
 
-切分由 kb/chunk.py 完成（semantic-section-v2）；本文件负责编排、命令/设备解析、
+切分由 kb/chunk.py 完成（semantic-section-v3）；本文件负责编排、命令/设备解析、
 向量化与产物落盘。默认写入 knowledge/v2，v1 保持不动以便回滚。
 """
 import argparse
@@ -223,7 +223,7 @@ def build_report(levels, steps, chunks, embedding, stats):
     buckets = dict(under40=sum(1 for n in lengths if n < 40), b40to100=sum(1 for n in lengths if 40 <= n < 100),
                    b100to300=sum(1 for n in lengths if 100 <= n < 300),
                    b300to500=sum(1 for n in lengths if 300 <= n < 500), over500=sum(1 for n in lengths if n >= 500))
-    return dict(chunkerVersion='semantic-section-v2', chunkCount=len(chunks),
+    return dict(chunkerVersion='semantic-section-v3', chunkCount=len(chunks),
                 meanLength=round(statistics.mean(lengths), 1) if lengths else 0,
                 p50=percentile(0.5), p95=percentile(0.95), maxLength=lengths[-1] if lengths else 0,
                 distribution=buckets, dropped=stats.get('dropped', 0), short=stats.get('short', 0),
@@ -283,7 +283,7 @@ def main():
                                         for x in data[kind])
     source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     manifest = dict(version='text-{0}-{1}'.format(args.release, source_hash[:10]), sourceSha256=source_hash,
-                    schemaVersion='topology-task-rag-v1', chunkerVersion='semantic-section-v2',
+                    schemaVersion='topology-task-rag-v1', chunkerVersion='semantic-section-v3',
                     embedding=data['embedding'],
                     files={name: hashlib.sha256(value.encode()).hexdigest() for name, value in files.items()})
     files['manifest.json'] = json.dumps(manifest, ensure_ascii=False, indent=2) + '\n'

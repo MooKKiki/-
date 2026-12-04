@@ -1,5 +1,7 @@
 package com.hmlab.ensp.gateway;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 
 /**
@@ -49,9 +51,28 @@ public final class GatewayTypes {
     /** 模型对本条命令的判定：verdict 取 OK/ERROR/ORDER_ERROR，reason 为中文依据。 */
     public record Judgement(String verdict, String reason) {}
 
+    /** 单个三层接口的配置；mask 为点分十进制，up 表示接口是否处于 up 状态。 */
+    public record Layer3State(String name, String ip, String mask, boolean up) {}
+
+    /** 一台设备的运行期状态：view 为内部规范视图，layer3 为该设备三层配置的全量数组。 */
+    public record DeviceState(String view, List<Layer3State> layer3) {
+        public DeviceState {
+            layer3 = layer3 == null ? List.of() : List.copyOf(layer3);
+        }
+    }
+
+    /** 下发到客户端的单设备状态：id 与建会话时的 devices[].id 一致。 */
+    public record DeviceStateDto(String id, String view, List<Layer3State> layer3) {}
+
+    /** 命令回包中的状态投影：只含本条命令操作的设备；非 OK 回包不下发。 */
+    public record CommandState(List<DeviceStateDto> devices) {}
+
     /** 终端命令响应：output 为纯文本回显，prompt 为设备最新提示符，judgement 为判定摘要，
-     * evidence 为本次 RAG 召回并注入给模型的教材 chunk 明细（未绑关卡/被门禁拦截时为空数组）。 */
-    public record CommandResponse(String output, String prompt, Judgement judgement, List<RagChunk> evidence) {}
+     * evidence 为本次 RAG 召回并注入给模型的教材 chunk 明细（未绑关卡/被门禁拦截时为空数组），
+     * state 仅在 verdict=OK 且命令由确定性状态引擎识别时下发（含被操作设备的 view + layer3）。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CommandResponse(String output, String prompt, Judgement judgement, List<RagChunk> evidence,
+                                  CommandState state) {}
 
     /** 一条 RAG 召回 chunk：score 为 RRF 融合分（越大越相关），content 为扩块后注入模型的完整教材原文。 */
     public record RagChunk(String id, double score, String type, String reviewStatus, String source, String content) {}

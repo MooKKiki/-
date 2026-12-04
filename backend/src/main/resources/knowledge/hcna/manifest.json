@@ -1,0 +1,24 @@
+{
+  "version": "manual-321e73bf74",
+  "sourceSha256": "321e73bf74a7920b355997f23903f102f211cf9432dee5eb40e35b62f8af8c2c",
+  "sources": {
+    "HCNA-eNSP实验手册.md": "321e73bf74a7920b355997f23903f102f211cf9432dee5eb40e35b62f8af8c2c"
+  },
+  "schemaVersion": "topology-task-rag-v1",
+  "chunkerVersion": "semantic-section-v3",
+  "embedding": {
+    "provider": "text-embedding-v4",
+    "model": "text-embedding-v4",
+    "dimension": 1024,
+    "templateVersion": "retrieval-v2"
+  },
+  "files": {
+    "levels.json": "a8ab7a7ebea6d0aced574f38ce0a1cb2851f818009f40d270662dafd13651dcb",
+    "steps.jsonl": "7799f46de401417e594bbda2fe6fdb4df8241adf18d38b96d7076e6ca8e32927",
+    "topology.jsonl": "50c084c7aaf48e5da0ac824fa7335526b3ef69b048619889722df1b732c2115d",
+    "tasks.jsonl": "090b3608d116a50d65172d3beb5fcbc677075f8aa755d4404a38bc5b267279a8",
+    "command-specs.jsonl": "d307909f2bbfeacb6b7c27d1ca4969197f61f8e2094905ede3819b98f2215ad6",
+    "chunks.jsonl": "414509b9de6befa8580dbb247edc6cd51c836a369cd25a9593f4763fd7224bae",
+    "vectors.jsonl": "665fdd6335c7ff8c9b6a21607e4672dc48c6b4f73990311b00f7d80db2576977"
+  }
+}

@@ -10,21 +10,15 @@ import org.springframework.stereotype.Component;
 import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
- * 会话上下文 JSONL 记录器：每轮对话（含场景初始化）调用模型后，把当轮实际送入模型的
- * 完整上下文（system + history + 本轮 user）以一行 JSON 追加写入日志文件，便于复盘与调试。
- * 文件路径相对后端进程工作目录（通常为 backend/），关闭开关默认开启；写入失败只记警告不影响主流程。
+ * 会话上下文 JSONL 记录器：按消息逐条追加，每行一条 {"role","content"}。
+ * 首行是 system（每建立会话写入一次），之后用户输入追加 user 行、模型回复追加 assistant 行，
+ * 整个文件按顺序读出来就是完整会话上下文。文件路径相对后端进程工作目录；写入失败只记警告。
  */
 @Component
 public class SessionContextLogger {
     private static final Logger log = LoggerFactory.getLogger(SessionContextLogger.class);
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS");
 
     private final boolean enabled;
     private final Path file;
@@ -47,21 +41,11 @@ public class SessionContextLogger {
         }
     }
 
-    /** 追加一轮上下文记录：event=turn（终端命令）/ scene（场景初始化），messages 为送入模型的完整列表。 */
-    public void logContext(String sessionId, String event, String deviceId, String command, String verdict,
-                           List<ChatMessage> messages) {
-        if (!enabled || writer == null) return;
-        Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("ts", LocalDateTime.now().format(TS));
-        entry.put("event", event);
-        entry.put("sessionId", sessionId);
-        if (deviceId != null) entry.put("deviceId", deviceId);
-        if (command != null) entry.put("command", command);
-        if (verdict != null) entry.put("verdict", verdict);
-        entry.put("messageCount", messages.size());
-        entry.put("messages", messages);
+    /** 追加一条消息：一行一个 {"role","content"}，整个文件即连续上下文。 */
+    public void logMessage(ChatMessage message) {
+        if (!enabled || writer == null || message == null) return;
         String line;
-        try { line = mapper.writeValueAsString(entry); }
+        try { line = mapper.writeValueAsString(message); }
         catch (Exception e) { return; }
         synchronized (writeLock) {
             try {

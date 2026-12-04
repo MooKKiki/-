@@ -1,0 +1,28 @@
+{
+  "source": "docs/knowledge-base/HCNA-eNSP-命令回显.md",
+  "chunkerVersion": "semantic-section-v2",
+  "levelIdPrefix": "hcna-l",
+  "levelCount": 14,
+  "chunkCount": 106,
+  "types": {
+    "output_sample": 106
+  },
+  "reviewStatus": {
+    "unreviewed": 106
+  },
+  "charLen": {
+    "min": 106,
+    "max": 954,
+    "avg": 383.8,
+    "lt40": 0,
+    "gt900": 4
+  },
+  "chunksWithCommands": 104,
+  "distinctCommands": 103,
+  "headingPathCoverage": 106,
+  "samples": [
+    "hcna-l01-b1-c001",
+    "hcna-l01-b2-c001",
+    "hcna-l01-b3-c001"
+  ]
+}

@@ -24,10 +24,26 @@ import java.util.*;
 public class SessionPersistence {
     private static final Logger log = LoggerFactory.getLogger(SessionPersistence.class);
 
-    /** 一条完整会话快照；deleted=true 表示删除该会话（落盘时直接删行）。 */
+    /** 一条完整会话快照；deleted=true 表示删除该会话（落盘时直接删行）。
+     * summaryJson/compressedUpTo/summaryUpdatedAt 为上下文压缩状态，state 为每设备运行期状态；
+     * 旧 payload 缺失这些字段时读为 null/0，天然兼容。 */
     public record Snapshot(String sessionId, SceneRequest scene, String canonicalScene,
                            List<ChatMessage> history, Map<String, String> lastPrompt,
-                           Map<String, OrderState> order, long lastTouch, boolean deleted) {}
+                           Map<String, OrderState> order, long lastTouch, boolean deleted,
+                           String summaryJson, int compressedUpTo, long summaryUpdatedAt,
+                           Map<String, GatewayTypes.DeviceState> state) {
+
+        public Snapshot {
+            state = state == null ? Map.of() : state;
+        }
+
+        /** 兼容旧调用：无摘要状态。 */
+        public Snapshot(String sessionId, SceneRequest scene, String canonicalScene,
+                        List<ChatMessage> history, Map<String, String> lastPrompt,
+                        Map<String, OrderState> order, long lastTouch, boolean deleted) {
+            this(sessionId, scene, canonicalScene, history, lastPrompt, order, lastTouch, deleted, null, 0, 0L, Map.of());
+        }
+    }
 
     private final boolean enabled;
     private final Path file;

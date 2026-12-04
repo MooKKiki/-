@@ -1,4 +1,4 @@
-"""semantic-section-v2 切分单测：覆盖合并、代码块/表格不切、长块兜底、前缀与 blockId 继承。"""
+"""semantic-section-v3 切分单测：覆盖章节切分、递归降级、重叠上下文、代码块/表格不切与前缀继承。"""
 import sys
 import unittest
 from pathlib import Path
@@ -46,7 +46,25 @@ class ChunkTest(unittest.TestCase):
         data = run(long_line + '\n\n')
         self.assertGreaterEqual(len(data['chunks']), 2)
         for chunk in data['chunks']:
-            self.assertLessEqual(chunk['charLen'], 560)
+            self.assertLessEqual(chunk['charLen'], 590)
+
+    def test_long_section_recursive_split_with_overlap(self):
+        long_line = '第一句说明。第二句说明。' * 100
+        data = run(long_line + '\n\n')
+        self.assertGreaterEqual(len(data['chunks']), 2)
+        for chunk in data['chunks']:
+            self.assertLessEqual(chunk['charLen'], 590)
+        # 除首块外，后续块应以省略号 + 上一块尾部作为重叠上下文。
+        for chunk in data['chunks'][1:]:
+            self.assertTrue(chunk['content'].startswith('…'))
+        self.assertEqual(len(data['chunks']) - 1, data['stats']['overlapped'])
+
+    def test_fixed_window_fallback_for_unpunctuated_line(self):
+        data = run('A' * 1200 + '\n\n')
+        self.assertGreaterEqual(len(data['chunks']), 3)
+        for chunk in data['chunks']:
+            self.assertLessEqual(chunk['charLen'], 590)
+        self.assertGreaterEqual(data['stats']['recursive'], 1)
 
     def test_heading_path_prefix(self):
         data = run('#### （一）配置详解\n\n这是一段足够长的说明文字，用来触发独立成块并携带标题链前缀，便于脱离上下文后仍可读懂。\n\n')

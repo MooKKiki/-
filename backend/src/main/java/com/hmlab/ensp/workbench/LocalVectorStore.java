@@ -10,27 +10,30 @@ import java.util.*;
  */
 public final class LocalVectorStore {
     public record Hit(String id, double score) {}
-    private final Map<String, double[]> vectors;
+    /** 扁平存储：检索内层循环只做连续内存点积，避免 Map 查表与对象跳转。 */
+    private final String[] ids;
+    private final double[] values;
     private final int dimension;
     private final String provider;
 
     public LocalVectorStore(List<KnowledgeCatalog.VectorRecord> records, int dimension, String provider) {
         this.dimension = dimension;
         this.provider = provider == null ? "" : provider;
-        Map<String, double[]> copy = new HashMap<>();
-        for (var record : records) {
-            double[] values = new double[dimension];
-            for (int i = 0; i < dimension; i++) values[i] = record.values().get(i);
-            copy.put(record.id(), values);
+        this.ids = new String[records.size()];
+        this.values = new double[records.size() * dimension];
+        for (int row = 0; row < records.size(); row++) {
+            var record = records.get(row);
+            ids[row] = record.id();
+            for (int i = 0; i < dimension; i++) values[row * dimension + i] = record.values().get(i);
         }
-        vectors = Map.copyOf(copy);
+        for (int row = 0; row < records.size(); row++) normalizeInPlace(values, row * dimension, dimension);
     }
 
     public LocalVectorStore(List<KnowledgeCatalog.VectorRecord> records, int dimension) {
         this(records, dimension, "local-hash-v1");
     }
 
-    public boolean available() { return !vectors.isEmpty(); }
+    public boolean available() { return ids.length > 0; }
     public int dimension() { return dimension; }
     public String provider() { return provider; }
     public boolean localHash() { return "local-hash-v1".equals(provider); }
@@ -43,11 +46,13 @@ public final class LocalVectorStore {
 
     public List<Hit> search(double[] query, Set<String> allowedIds, int limit, double minScore) {
         if (!available() || query == null || query.length != dimension || limit <= 0) return List.of();
+        double[] normalizedQuery = normalize(query);
         var hits = new ArrayList<Hit>();
-        for (var entry : vectors.entrySet()) {
-            if (allowedIds != null && !allowedIds.contains(entry.getKey())) continue;
-            double score = cosine(query, entry.getValue());
-            if (score >= minScore && Double.isFinite(score)) hits.add(new Hit(entry.getKey(), score));
+        for (int row = 0; row < ids.length; row++) {
+            if (allowedIds != null && !allowedIds.contains(ids[row])) continue;
+            // 发布物入库时已归一化，查询归一化一次后余弦等价于点积，省掉每篇文档的范数计算。
+            double score = dot(normalizedQuery, values, row * dimension);
+            if (score >= minScore && Double.isFinite(score)) hits.add(new Hit(ids[row], score));
         }
         hits.sort((a, b) -> {
             int byScore = Double.compare(b.score(), a.score());
@@ -74,9 +79,35 @@ public final class LocalVectorStore {
         try { return MessageDigest.getInstance("SHA-256").digest(bytes); }
         catch (Exception ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
     }
-    private static double cosine(double[] a, double[] b) {
-        double dot = 0, na = 0, nb = 0;
-        for (int i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-        return na == 0 || nb == 0 ? 0 : dot / Math.sqrt(na * nb);
+    private static double dot(double[] query, double[] values, int offset) {
+        double sum = 0;
+        int i = 0;
+        // 4 路展开提升指令级并行，千级 1024 维全量检索可稳定在毫秒级。
+        for (; i + 3 < query.length; i += 4) {
+            sum += query[i] * values[offset + i]
+                + query[i + 1] * values[offset + i + 1]
+                + query[i + 2] * values[offset + i + 2]
+                + query[i + 3] * values[offset + i + 3];
+        }
+        for (; i < query.length; i++) sum += query[i] * values[offset + i];
+        return sum;
+    }
+
+    private static void normalizeInPlace(double[] values, int offset, int length) {
+        double norm = 0;
+        for (int i = 0; i < length; i++) norm += values[offset + i] * values[offset + i];
+        if (norm == 0) return;
+        double factor = 1.0 / Math.sqrt(norm);
+        for (int i = 0; i < length; i++) values[offset + i] *= factor;
+    }
+
+    private static double[] normalize(double[] values) {
+        double norm = 0;
+        for (double value : values) norm += value * value;
+        norm = Math.sqrt(norm);
+        if (norm == 0) return values;
+        double[] normalized = new double[values.length];
+        for (int i = 0; i < values.length; i++) normalized[i] = values[i] / norm;
+        return normalized;
     }
 }

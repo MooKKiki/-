@@ -13,10 +13,9 @@ import java.util.regex.*;
 import static com.hmlab.ensp.simulation.SimulationTypes.State;
 
 /**
- * AI 仿真终端的知识库检索器：关卡绑定 + BM25/向量二路召回 + RRF 融合。
+ * AI 仿真终端的知识库检索器：BM25 + 向量 + small-to-big 三路召回，加权 RRF 融合后再做在线精排。
  * 语料复用 KnowledgeCatalog 已产出的 chunks，加载期派生 BM25 语料与父块索引。
- * 路由策略：命令类查询只走 BM25（省掉一次 embedding 往返）；自然语言提问或
- * BM25 零命中时才叠加向量路，两路结果用 RRF 融合后做父块去重与 small-to-big 扩块。
+ * 向量服务不可用时自动退化为 BM25；Reranker 未配置或失败时自动保持 RRF 排序。
  */
 @Component
 public class SimulationRetriever {
@@ -26,8 +25,17 @@ public class SimulationRetriever {
 
     // —— 可调参数：默认值集中常量，Spring 装配时由 gateway.retrieval.* 配置覆盖 ——
     private static final double K1 = 1.5, B = 0.75;
-    private static final int RRF_K = 60;
-    private static final double VECTOR_WEIGHT = 0.7; // 向量路相对 BM25 的 RRF 权重
+    private static final int RRF_K = 60;                    // RRF 平滑常数，工业标准默认 60
+    private static final double BM25_WEIGHT = 1.0;          // BM25 路 RRF 权重
+    private static final double VECTOR_WEIGHT = 0.7;        // 向量路 RRF 权重
+    private static final double SMALL_TO_BIG_WEIGHT = 0.3;  // 父块聚合路 RRF 权重
+    private static final double TOP_RANK_BONUS = 0.5;       // 首名加成，降低单路抖动导致的翻转
+    private static final double RERANK_WEIGHT = 0.7;        // 位置感知融合中精排分数占比
+    private static final double POSITION_DECAY = 0.95;      // RRF 名次位置衰减系数
+    private static final int RERANK_TOP_N = 20;              // 送入 reranker 的候选数
+    private static final int CANDIDATE_LIMIT = 100;          // 单路入融合上限（语料已达千级，100 足够覆盖相关块）
+    private static final double VECTOR_MIN_SCORE = 0.70;     // 真实 embedding 余弦阈值，低于此值不进融合
+    private static final double BM25_MIN_RATIO = 0.20;       // BM25 相对榜首的保留比例，0 表示不截断
     private static final int MIN_CHUNK_CHARS = 40;   // 低于此长度的块不进检索索引
     private static final int DEFAULT_TOP_K = 3;         // 最多注入证据块数
     private static final int DEFAULT_CHAR_BUDGET = 700; // 所有证据合并字符预算
@@ -36,6 +44,18 @@ public class SimulationRetriever {
     private final boolean vectorEnabled;
     private final int topK;
     private final int charBudget;
+    private final Reranker reranker;
+    private final double bm25Weight;
+    private final double vectorWeight;
+    private final double smallToBigWeight;
+    private final double topRankBonus;
+    private final double rerankWeight;
+    private final double positionDecay;
+    private final int rerankTopN;
+    private final int candidateLimit;
+    private final double vectorMinScore;
+    private final double bm25MinRatio;
+    private final int rrfK;
 
     private static final Pattern BLOCK = Pattern.compile("正文块\\s*(\\d+)");
     private static final Pattern QUESTION = Pattern.compile("为什么|怎么|如何|作用|含义|什么是|区别|原因|是否|能否|[?？]");
@@ -55,26 +75,73 @@ public class SimulationRetriever {
     private final double avgLen;
 
     private record Indexed(Chunk chunk, Map<String, Integer> termCount, int len, String blockKey) {}
+    private record Scored(Chunk chunk, double score) {}
+    private record RankedIndex(Indexed indexed, double score) {}
+    /** 向量路结果：分别记录 embedding 与本地向量检索耗时，便于定位慢在远程调用还是本地扫描。 */
+    private record VectorResult(List<LocalVectorStore.Hit> hits, long embedNanos, long searchNanos) {
+        static VectorResult empty() { return new VectorResult(List.of(), 0L, 0L); }
+    }
+    private record Tuning(double bm25Weight, double vectorWeight, double smallToBigWeight, double topRankBonus,
+                          double rerankWeight, double positionDecay, int rerankTopN, int candidateLimit,
+                          double vectorMinScore, double bm25MinRatio, int rrfK) {}
 
     /** 测试与直连用法：保持默认配置（向量路开启、top-k=3、预算 700）。 */
     public SimulationRetriever(KnowledgeCatalog catalog) {
-        this(catalog, null, true, DEFAULT_TOP_K, DEFAULT_CHAR_BUDGET);
+        this(catalog, null, null, true, DEFAULT_TOP_K, DEFAULT_CHAR_BUDGET);
     }
 
     public SimulationRetriever(KnowledgeCatalog catalog, boolean vectorEnabled, int topK, int charBudget) {
-        this(catalog, null, vectorEnabled, topK, charBudget);
+        this(catalog, null, null, vectorEnabled, topK, charBudget);
     }
 
     @Autowired
-    public SimulationRetriever(KnowledgeCatalog catalog, EmbeddingClient embeddingClient,
+    public SimulationRetriever(KnowledgeCatalog catalog, EmbeddingClient embeddingClient, Reranker reranker,
             @Value("${gateway.retrieval.vector-enabled:true}") boolean vectorEnabled,
             @Value("${gateway.retrieval.top-k:3}") int topK,
-            @Value("${gateway.retrieval.char-budget:700}") int charBudget) {
+            @Value("${gateway.retrieval.char-budget:700}") int charBudget,
+            @Value("${gateway.retrieval.bm25-weight:1.0}") double bm25Weight,
+            @Value("${gateway.retrieval.vector-weight:0.7}") double vectorWeight,
+            @Value("${gateway.retrieval.small-to-big-weight:0.3}") double smallToBigWeight,
+            @Value("${gateway.retrieval.top-rank-bonus:0.5}") double topRankBonus,
+            @Value("${gateway.retrieval.rerank-weight:0.7}") double rerankWeight,
+            @Value("${gateway.retrieval.position-decay:0.95}") double positionDecay,
+            @Value("${gateway.retrieval.rerank-top-n:20}") int rerankTopN,
+            @Value("${gateway.retrieval.candidate-limit:100}") int candidateLimit,
+            @Value("${gateway.retrieval.vector-min-score:0.70}") double vectorMinScore,
+            @Value("${gateway.retrieval.bm25-min-ratio:0.20}") double bm25MinRatio,
+            @Value("${gateway.retrieval.rrf-k:60}") int rrfK) {
+        this(catalog, embeddingClient, reranker, vectorEnabled, topK, charBudget,
+            new Tuning(bm25Weight, vectorWeight, smallToBigWeight, topRankBonus, rerankWeight, positionDecay,
+                rerankTopN, candidateLimit, vectorMinScore, bm25MinRatio, rrfK));
+    }
+
+    /** 测试可注入桩 Reranker，并直接指定融合参数。 */
+    public SimulationRetriever(KnowledgeCatalog catalog, EmbeddingClient embeddingClient, Reranker reranker,
+                               boolean vectorEnabled, int topK, int charBudget) {
+        this(catalog, embeddingClient, reranker, vectorEnabled, topK, charBudget,
+            new Tuning(BM25_WEIGHT, VECTOR_WEIGHT, SMALL_TO_BIG_WEIGHT, TOP_RANK_BONUS, RERANK_WEIGHT,
+                POSITION_DECAY, RERANK_TOP_N, CANDIDATE_LIMIT, VECTOR_MIN_SCORE, BM25_MIN_RATIO, RRF_K));
+    }
+
+    private SimulationRetriever(KnowledgeCatalog catalog, EmbeddingClient embeddingClient, Reranker reranker,
+                                boolean vectorEnabled, int topK, int charBudget, Tuning tuning) {
         this.catalog = catalog;
         this.embeddingClient = embeddingClient;
+        this.reranker = reranker;
         this.vectorEnabled = vectorEnabled;
         this.topK = Math.max(1, topK);
         this.charBudget = Math.max(120, charBudget);
+        this.bm25Weight = Math.max(0.0, tuning.bm25Weight());
+        this.vectorWeight = Math.max(0.0, tuning.vectorWeight());
+        this.smallToBigWeight = Math.max(0.0, tuning.smallToBigWeight());
+        this.topRankBonus = Math.max(0.0, tuning.topRankBonus());
+        this.rerankWeight = Math.max(0.0, Math.min(1.0, tuning.rerankWeight()));
+        this.positionDecay = Math.max(0.0, Math.min(1.0, tuning.positionDecay()));
+        this.rerankTopN = Math.max(1, tuning.rerankTopN());
+        this.candidateLimit = Math.max(1, tuning.candidateLimit());
+        this.vectorMinScore = Math.max(-1.0, Math.min(1.0, tuning.vectorMinScore()));
+        this.bm25MinRatio = Math.max(0.0, Math.min(1.0, tuning.bm25MinRatio()));
+        this.rrfK = Math.max(1, tuning.rrfK());
         // 入索引前过滤噪声：冲突资料与极短块保留在发布物中，但不参与召回。
         int idCounter = 0;
         long totalLen = 0;
@@ -151,35 +218,42 @@ public class SimulationRetriever {
             return List.of();
         }
 
-        // Stage A：共享硬过滤。关卡永远不能跨域。
-        List<Indexed> cands = scope(index, levelId, focusDevice);
+        // Stage A：全文检索，不按关卡/设备做任何预过滤。
+        List<Indexed> cands = index;
         long tScope = System.nanoTime();
 
-        // Stage B：BM25 为主路；提问类或 BM25 零命中时才叠加向量路。
-        var lexical = rank(cands, d -> bm25(d, queryTerms));
+        // Stage B：BM25、向量、small-to-big 三路召回；向量不可用时自动退化为 BM25。
+        var lexical = rank(cands, queryTerms);
+        long tBm25 = System.nanoTime();
         boolean question = QUESTION.matcher(command).find();
-        List<LocalVectorStore.Hit> vectorHits = List.of();
-        if (vectorEnabled && (question || lexical.isEmpty())) {
+        VectorResult vectorResult = VectorResult.empty();
+        if (vectorEnabled) {
             var allowedIds = cands.stream().map(d -> d.chunk().id()).collect(java.util.stream.Collectors.toSet());
-            vectorHits = vectorHits(q, allowedIds);
+            vectorResult = vectorHits(q, allowedIds);
         }
-        var fused = new HashMap<String, Double>();
-        addRrf(fused, lexical, 1.0);
-        // 命令类查询默认不向量化：一次 embedding 往返约 170ms，收益低于延迟成本。
-        String route = question ? "BM25+向量(提问)" : (lexical.isEmpty() ? "BM25空→向量" : "仅BM25(命令)");
-        for (int i = 0; i < vectorHits.size(); i++)
-            fused.merge(vectorHits.get(i).id(), VECTOR_WEIGHT / (RRF_K + i + 1), Double::sum);
-        record Scored(Chunk chunk, double score) {}
+        List<LocalVectorStore.Hit> vectorHits = vectorResult.hits();
+        List<String> lexicalIds = lexical.stream().map(d -> d.chunk().id()).toList();
+        List<String> vectorIds = vectorHits.stream().map(LocalVectorStore.Hit::id).toList();
+        long tVector = System.nanoTime();
+        List<String> blockIds = smallToBigIds(lexical, vectorHits);
+        long tBlock = System.nanoTime();
+        var rrfRanked = RrfFusion.fuse(List.of(
+            new RrfFusion.Route(lexicalIds, bm25Weight),
+            new RrfFusion.Route(vectorIds, vectorWeight),
+            new RrfFusion.Route(blockIds, smallToBigWeight)), rrfK, topRankBonus);
+        long tRrf = System.nanoTime();
+        // Stage C：在线精排 + 位置感知融合；未配置或失败时保持 RRF 排序。
+        var ranked = rerank(q, rrfRanked);
+        long tRerank = System.nanoTime();
+        int rerankedCount = reranker != null && reranker.configured() ? Math.min(rrfRanked.size(), rerankTopN) : 0;
         var scoredList = new ArrayList<Scored>();
-        for (var entry : fused.entrySet()) {
-            Chunk chunk = byId.get(entry.getKey());
-            if (chunk != null) scoredList.add(new Scored(chunk, entry.getValue()));
+        for (var r : ranked) {
+            Chunk chunk = byId.get(r.id());
+            if (chunk != null) scoredList.add(new Scored(chunk, r.score()));
         }
-        scoredList.sort((a, b) -> {
-            int byScore = Double.compare(b.score(), a.score());
-            return byScore != 0 ? byScore : a.chunk().id().compareTo(b.chunk().id());
-        });
         var scored = List.copyOf(scoredList);
+        String route = "BM25" + (vectorIds.isEmpty() ? "" : "+向量") + (blockIds.isEmpty() ? "" : "+small-to-big")
+            + (question ? "(提问)" : "(命令)") + (vectorEnabled && vectorIds.isEmpty() ? "(向量无命中)" : "");
         long tScore = System.nanoTime();
 
         // Stage D：按父块去重，top-k 与字符预算，仅对胜者做 small-to-big 扩块
@@ -194,7 +268,7 @@ public class SimulationRetriever {
             if (expanded.isBlank()) continue;
             // 逐条打印最终入选证据的 chunk 明细，便于在 IDE 终端回看召回质量。
             var c = s.chunk();
-            perf.info("[RAG证据] #{} chunkId={} RRF分={} 类型={} 审核={} 设备={} 来源={} 扩块后={}字 正文预览=\"{}\"",
+            perf.info("[RAG证据] #{} chunkId={} 融合分={} 类型={} 审核={} 设备={} 来源={} 扩块后={}字 正文预览=\"{}\"",
                 out.size() + 1, c.id(), String.format("%.4f", s.score()), c.type(), c.reviewStatus(),
                 c.deviceId() == null || c.deviceId().isEmpty() ? "(关卡级)" : c.deviceId(), c.source(), expanded.length(), preview(c.content()));
             budget -= expanded.length();
@@ -203,22 +277,41 @@ public class SimulationRetriever {
         }
         long tEnd = System.nanoTime();
         perf.info("[RAG结束] 证据={} 总耗时={}ms", out.size(), ms(tEnd - t0));
-        perf.info("[耗时] RAG检索 level={} view={} cmd=\"{}\" 路由={} 作用域过滤={}ms(候选{}) 二路召回/RRF={}ms(BM25 {}条/向量 {}条) 融合={}条 扩块与预算={}ms(命中{}) 总耗时={}ms",
-            levelId, view, abbrev(q), route, (tScope - t0) / 1_000_000, cands.size(), (tScore - tScope) / 1_000_000,
-            lexical.size(), vectorHits.size(), scored.size(), (tEnd - tScore) / 1_000_000, out.size(), (tEnd - t0) / 1_000_000);
+        // 三类口径分开打印：候选（打分）/ 各路入融合 / 最终注入，避免把中间列表误读成召回量。
+        perf.info("[耗时] RAG检索 level={} view={} cmd=\"{}\" 路由={} | 作用域={}ms(候选{}块) | BM25={}ms(入融合{}条) 向量={}ms(入融合{}条: embedding={}ms + 检索={}ms) 父块={}ms(入融合{}条) | RRF={}ms(融合{}条) | 精排={}ms(送入{}条) | 扩块={}ms(注入{}条) | 总耗时={}ms",
+            levelId, view, abbrev(q), route,
+            (tScope - t0) / 1_000_000, cands.size(),
+            (tBm25 - tScope) / 1_000_000, lexicalIds.size(),
+            (tVector - tBm25) / 1_000_000, vectorIds.size(),
+            vectorResult.embedNanos() / 1_000_000, vectorResult.searchNanos() / 1_000_000,
+            (tBlock - tVector) / 1_000_000, blockIds.size(),
+            (tRrf - tBlock) / 1_000_000, rrfRanked.size(),
+            (tRerank - tRrf) / 1_000_000, rerankedCount,
+            (tEnd - tScore) / 1_000_000, out.size(),
+            (tEnd - t0) / 1_000_000);
         return out;
     }
 
     /** 向量路：v1 本地哈希直接算；v2 调用远程 embedding 后查库，失败静默降级。 */
-    private List<LocalVectorStore.Hit> vectorHits(String query, Set<String> allowedIds) {
+    private VectorResult vectorHits(String query, Set<String> allowedIds) {
         LocalVectorStore store = catalog.vectorStore();
-        if (!store.available() || allowedIds.isEmpty()) return List.of();
-        if (store.localHash()) return store.search(query, allowedIds, allowedIds.size());
-        if (embeddingClient == null || !embeddingClient.configured()) return List.of();
-        return embeddingClient.embed(query)
-            .filter(vector -> vector.length == store.dimension())
-            .map(vector -> store.search(vector, allowedIds, allowedIds.size(), 0.0))
-            .orElse(List.of());
+        if (!store.available() || allowedIds.isEmpty()) return VectorResult.empty();
+        if (store.localHash()) {
+            long tSearch = System.nanoTime();
+            var hits = store.search(query, allowedIds, candidateLimit);
+            return new VectorResult(hits, 0L, System.nanoTime() - tSearch);
+        }
+        if (embeddingClient == null || !embeddingClient.configured()) return VectorResult.empty();
+        long tEmbed = System.nanoTime();
+        double[] vector = embeddingClient.embed(query).orElse(null);
+        long embedNanos = System.nanoTime() - tEmbed;
+        if (vector == null || vector.length != store.dimension()) {
+            return new VectorResult(List.of(), embedNanos, 0L);
+        }
+        long tSearch = System.nanoTime();
+        // 相似度阈值 + top-N 双重限制：余弦几乎恒正，0.0 等于不过滤，会把全量语料带进融合。
+        var hits = store.search(vector, allowedIds, candidateLimit, vectorMinScore);
+        return new VectorResult(hits, embedNanos, System.nanoTime() - tSearch);
     }
 
     private static long ms(long nanos) { return nanos / 1_000_000; }
@@ -231,33 +324,86 @@ public class SimulationRetriever {
         return flat.length() <= 80 ? flat : flat.substring(0, 80) + "…";
     }
 
-    private List<Indexed> scope(List<Indexed> src, String levelId, String focusDevice) {
-        var res = new ArrayList<Indexed>();
-        for (var d : src) {
-            Chunk c = d.chunk();
-            if (!c.levelId().equals(levelId)) continue;
-            if (c.deviceId() != null && !c.deviceId().isEmpty() && focusDevice != null && !focusDevice.isEmpty()
-                    && !c.deviceId().equalsIgnoreCase(focusDevice)) continue;
-            res.add(d);
-        }
-        return res;
-    }
-
-    private interface ScoreFunction { double score(Indexed indexed); }
-    private List<Indexed> rank(List<Indexed> candidates, ScoreFunction scorer) {
-        var ranked = new ArrayList<Indexed>();
+    /** BM25 单路：全量算分一次（旧实现比较器里重复算分），再按相对分与 top-N 双重截断。 */
+    private List<Indexed> rank(List<Indexed> candidates, Set<String> queryTerms) {
+        var scored = new ArrayList<RankedIndex>(candidates.size());
         for (Indexed candidate : candidates) {
-            if (scorer.score(candidate) > 0) ranked.add(candidate);
+            double score = bm25(candidate, queryTerms);
+            if (score > 0) scored.add(new RankedIndex(candidate, score));
         }
-        ranked.sort((a, b) -> {
-            int byScore = Double.compare(scorer.score(b), scorer.score(a));
-            return byScore != 0 ? byScore : a.chunk().id().compareTo(b.chunk().id());
+        if (scored.isEmpty()) return List.of();
+        scored.sort((a, b) -> {
+            int byScore = Double.compare(b.score(), a.score());
+            return byScore != 0 ? byScore : a.indexed().chunk().id().compareTo(b.indexed().chunk().id());
         });
+        // BM25 分值量纲随查询变化，用“相对榜首的比例”截断比绝对阈值稳定；0 表示不截断。
+        double floor = scored.get(0).score() * bm25MinRatio;
+        var ranked = new ArrayList<Indexed>();
+        for (RankedIndex entry : scored) {
+            if (ranked.size() >= candidateLimit || entry.score() < floor) break;
+            ranked.add(entry.indexed());
+        }
         return ranked;
     }
-    private void addRrf(Map<String, Double> fused, List<Indexed> ranked, double weight) {
-        for (int i = 0; i < ranked.size(); i++)
-            fused.merge(ranked.get(i).chunk().id(), weight / (RRF_K + i + 1), Double::sum);
+    /** 第三路 small-to-big：按父块聚合 BM25/向量名次，返回每个父块最具代表性的命中块。 */
+    private List<String> smallToBigIds(List<Indexed> lexical, List<LocalVectorStore.Hit> vectorHits) {
+        Map<String, Double> blockScores = new LinkedHashMap<>();
+        Map<String, Double> bestScore = new HashMap<>();
+        Map<String, String> bestChunk = new HashMap<>();
+        for (int i = 0; i < lexical.size() && i < candidateLimit; i++) {
+            Chunk chunk = lexical.get(i).chunk();
+            contribute(blockScores, bestScore, bestChunk, chunk, bm25Weight / (rrfK + i + 1.0));
+        }
+        for (int i = 0; i < vectorHits.size() && i < candidateLimit; i++) {
+            Chunk chunk = byId.get(vectorHits.get(i).id());
+            if (chunk != null) {
+                contribute(blockScores, bestScore, bestChunk, chunk, vectorWeight / (rrfK + i + 1.0));
+            }
+        }
+        return blockScores.entrySet().stream()
+            .sorted((a, b) -> {
+                int byScore = Double.compare(b.getValue(), a.getValue());
+                return byScore != 0 ? byScore : a.getKey().compareTo(b.getKey());
+            })
+            .limit(candidateLimit)
+            .map(entry -> bestChunk.get(entry.getKey()))
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
+    private void contribute(Map<String, Double> blockScores, Map<String, Double> bestScore,
+                            Map<String, String> bestChunk, Chunk chunk, double contribution) {
+        String blockKey = blockKeyOf(chunk);
+        blockScores.merge(blockKey, contribution, Double::sum);
+        if (contribution > bestScore.getOrDefault(blockKey, -1.0)) {
+            bestScore.put(blockKey, contribution);
+            bestChunk.put(blockKey, chunk.id());
+        }
+    }
+
+    /** 在线精排：仅对 RRF 顶部候选打分，再做位置感知融合；失败返回原排序。 */
+    private List<RrfFusion.Ranked> rerank(String query, List<RrfFusion.Ranked> rrfRanked) {
+        if (reranker == null || !reranker.configured() || rrfRanked.size() <= 1) return rrfRanked;
+        int size = Math.min(rrfRanked.size(), rerankTopN);
+        List<String> documents = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            Chunk chunk = byId.get(rrfRanked.get(i).id());
+            documents.add(chunk == null ? "" : chunk.content());
+        }
+        List<Reranker.Hit> hits = reranker.rerank(query, documents, size);
+        if (hits.isEmpty()) return rrfRanked;
+        Map<String, Double> scores = new HashMap<>();
+        for (Reranker.Hit hit : hits) {
+            if (hit.index() >= 0 && hit.index() < size) {
+                scores.put(rrfRanked.get(hit.index()).id(), hit.score());
+            }
+        }
+        if (scores.isEmpty()) return rrfRanked;
+        List<RrfFusion.Ranked> blended = new ArrayList<>(rrfRanked.size());
+        for (PositionAwareBlend.Result result : PositionAwareBlend.blend(rrfRanked, scores, rerankWeight, positionDecay)) {
+            blended.add(new RrfFusion.Ranked(result.id(), result.score()));
+        }
+        return blended;
     }
 
     private double bm25(Indexed d, Set<String> queryTerms) {

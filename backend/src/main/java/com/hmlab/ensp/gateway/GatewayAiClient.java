@@ -58,6 +58,22 @@ public class GatewayAiClient implements GatewayModel {
         return new SimulationException("AI_UPSTREAM_ERROR", hint, 502);
     }
 
+    /** 上游返回体是否表明上下文超限（不同 OpenAI 兼容服务措辞不一）。 */
+    private static boolean isContextOverflow(String body) {
+        if (body == null || body.isBlank()) return false;
+        String lower = body.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("context length")
+            || lower.contains("maximum context")
+            || lower.contains("context window")
+            || lower.contains("too many tokens")
+            || lower.contains("prompt is too long")
+            || lower.contains("reduce the length");
+    }
+
+    private static SimulationException contextOverflowError() {
+        return new SimulationException("CONTEXT_OVERFLOW", "模型上下文超出窗口上限，已尝试压缩后重试。", 413);
+    }
+
     private java.net.http.HttpRequest buildRequest(URI endpoint, String system, List<ChatMessage> history, boolean stream)
         throws com.fasterxml.jackson.core.JsonProcessingException {
         var messages = new ArrayList<Map<String, String>>();
@@ -76,7 +92,10 @@ public class GatewayAiClient implements GatewayModel {
             URI endpoint = resolveEndpoint();
             var request = buildRequest(endpoint, system, history, false);
             var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() < 200 || response.statusCode() >= 300) throw upstreamError(response.statusCode());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                if (isContextOverflow(response.body())) throw contextOverflowError();
+                throw upstreamError(response.statusCode());
+            }
             if (response.body().length() > 400000) throw new IllegalArgumentException("oversized response");
             var root = mapper.readTree(response.body());
             var choice = root.path("choices").path(0);
@@ -102,7 +121,12 @@ public class GatewayAiClient implements GatewayModel {
             URI endpoint = resolveEndpoint();
             var request = buildRequest(endpoint, system, history, true);
             var response = http.send(request, HttpResponse.BodyHandlers.ofLines());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) throw upstreamError(response.statusCode());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                String body = response.body().limit(50)
+                    .collect(java.util.stream.Collectors.joining("\n"));
+                if (isContextOverflow(body)) throw contextOverflowError();
+                throw upstreamError(response.statusCode());
+            }
             boolean done = false;
             var it = response.body().iterator();
             while (it.hasNext()) {

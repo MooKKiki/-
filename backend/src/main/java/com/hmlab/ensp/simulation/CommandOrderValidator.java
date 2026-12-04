@@ -80,5 +80,9 @@ public final class CommandOrderValidator {
     private List<String> next(List<KnowledgeCatalog.CommandSpec> specs, Set<String> completed) {
         return specs.stream().filter(s -> !completed.contains(s.actionId())).filter(s -> s.prerequisiteIds().stream().allMatch(completed::contains)).map(KnowledgeCatalog.CommandSpec::actionId).distinct().limit(8).toList();
     }
-    private static String normalize(String command) { return command == null ? "" : command.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT); }
+    /** 命令归一化：常见缩写（int/interface、dis/display、g0/0/1/GigabitEthernet0/0/1）与空白、大小写一并抹平。 */
+    private static String normalize(String command) {
+        return command == null ? ""
+            : SimulationRetriever.normalizeAliases(command).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
 }
